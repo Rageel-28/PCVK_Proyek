@@ -91,8 +91,17 @@ PCVK_Proyek/
 │       ├── services/
 │       └── screens/
 │
-└── Document/                   ← dokumen proposal & SKPL
+└── Document/                   ← dokumen proposal & SKPL (3 berkas .docx)
 ```
+
+### Catatan Ukuran Clone
+
+Dataset gambar COCO `ML/OCR Struk Belanja.v2i.coco/` (771 gambar, ±41 MB)
+**disertakan di dalam repo** agar penilaian dan evaluasi dapat direproduksi
+tanpa unduhan tambahan. Jika hanya butuh kode, clone tetap lazat; jika ingin
+repo ringan, dataset yang sama dapat diunduh ulang dari Roboflow
+(sumber: *OCR Struk Belanja*, CC BY 4.0 — lihat [Lisensi Data](#lisensi-data))
+dan diekstrak ke lokasi yang sama.
 
 ---
 

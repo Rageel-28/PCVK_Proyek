@@ -146,7 +146,34 @@ Karena aplikasi Flutter (bahasa Dart) tidak dapat menjalankan library Scikit-Lea
 pip install -r requirements.txt
 ```
 
-### Melatih Ulang Model
+### Melatih Ulang Model yang Dikirim ke Aplikasi (v1 — raw text)
+
+Model yang benar-benar dipakai aplikasi (`model_kategori_produk.json`, lihat §5.1)
+dilatih pada **teks `receipt_text` mentah** tanpa preprocessing. Perintahnya:
+
+```bash
+python train_real_model.py \
+  --base Dataset_SmartReceipt_Sintetis.csv \
+  --catalog katalog_produk_indonesia_v1.json \
+  --raw-text \
+  --output model_kategori_produk.json
+```
+
+Salin hasilnya ke aplikasi:
+```bash
+cp model_kategori_produk.json ../smart_receipt/assets/model_kategori_produk.json
+```
+
+Kontrak dijaga dua lapis: blok `meta` di dalam JSON (trainer, mode, dataset +
+sha256 — dicek `shipped_model_test.dart`) dan lantai akurasi pada dataset
+evaluasi bawaan. Model hasil retrain yang tidak menyertakan `meta`, atau yang
+akurasinya jatuh, akan **gagal test** — bukan diam-diam turun kualitas.
+
+### Melatih Varian Preprocessing Selaras Flutter (v2 / aligned)
+
+Untuk eksperimen model dengan preprocessing Python yang meniru
+`IndonesianTextPreprocessor` (jangan dikirim ke `assets/`, lihat §5.1):
+
 ```bash
 python train_real_model.py \
   --base Dataset_SmartReceipt_Sintetis.csv \
@@ -157,4 +184,32 @@ python train_real_model.py \
 ### Mengevaluasi Ketahanan Noise OCR
 ```bash
 python evaluate_noise.py
+```
+
+---
+
+## 8. Mengapa Multinomial Naive Bayes yang Dipilih (Perbandingan UTS)
+
+Perbandingan empat algoritma klasik dijalankan pada pipeline yang sama
+(`uts/pipeline_utils.py`, dataset `Dataset_SmartReceipt_Sintetis.csv`), hasil
+lengkap di [`uts/hasil_perbandingan.csv`](uts/hasil_perbandingan.csv):
+
+| Algoritma | Akurasi |
+|---|---:|
+| kNN (manual) | 77,3% |
+| SVM Linear (manual) | 74,7% |
+| **MultinomialNB (dipilih)** | **74,2%** |
+| Random Forest | 72,9% |
+
+Meski kNN unggul tipis pada data sintetis, **Naive Bayes dipilih untuk dikirim**
+karena: (1) bobotnya dapat diekspor sebagai matriks log-probabilitas yang
+dijalankan native di Dart tanpa library ML (< 5 ms per item, §6), sedangkan kNN
+menyimpan seluruh vektor latih dan butuh perhitungan jarak penuh; (2) skornya
+berbasis penjumlahan log yang bersifat aditif — cocok dengan karakter TF-IDF
+char n-gram yang jarang (*sparse*); (3) posterior softmax + margin review
+(§4) hanya berlaku secara alami pada model probabilistik. Notebook per anggota
+ada di [`uts/`](uts/); notebook
+[`SmartReceipt_Klasifikasi_Kategori_v2.ipynb`](SmartReceipt_Klasifikasi_Kategori_v2.ipynb)
+adalah rekaman eksperimen Colab pembuatan varian v2 (lihat §7) — arsip
+eksperimen, bukan bagian dari jalur pelatihan utama.
 ```

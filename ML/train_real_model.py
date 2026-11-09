@@ -16,9 +16,11 @@ train+val only, so the synthetic test set stays held-out and re-verifiable.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 import re
+from datetime import datetime
 from pathlib import Path
 
 import joblib
@@ -87,12 +89,14 @@ class FlutterPreprocessor:
         return " ".join(result)
 
 
-def load_csv(path: Path, preprocessor: FlutterPreprocessor) -> pd.DataFrame:
+def load_csv(path: Path, preprocessor: FlutterPreprocessor, raw_text: bool = False) -> pd.DataFrame:
     frame = pd.read_csv(path).dropna(subset=["receipt_text", "kategori"]).copy()
     required = {"receipt_text", "kategori"}
     if not required.issubset(frame.columns):
         raise ValueError(f"{path} must contain: {', '.join(sorted(required))}")
-    frame["text"] = frame["receipt_text"].map(preprocessor.normalize)
+    # --raw-text: latih pada receipt_text mentah (kontrak model v1 yang dikirim
+    # ke aplikasi; model melihat teks OCR apa adanya, tanpa preprocessing).
+    frame["text"] = frame["receipt_text"] if raw_text else frame["receipt_text"].map(preprocessor.normalize)
     return frame[frame["text"].str.len() > 0].reset_index(drop=True)
 
 
@@ -103,24 +107,50 @@ def exclude_products(frame: pd.DataFrame, forbidden: set[str]) -> pd.DataFrame:
     return frame
 
 
-def export_model(model: Pipeline, path: Path, threshold: float) -> None:
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def export_model(model: Pipeline, path: Path, threshold: float,
+                 datasets: list[Path] | None = None,
+                 raw_text: bool = False) -> None:
     tfidf = model.named_steps["tfidf"]
     nb = model.named_steps["nb"]
-    payload = {
+    payload: dict = {
+        # Provenance: aplikasi & test shipped_model.dart membaca blok ini agar
+        # model yang dikirim selalu bisa dilacak balik ke dataset + script.
+        "meta": {
+            "trainer": "train_real_model.py",
+            "mode": "raw_text" if raw_text else "flutter_preprocessed",
+            "trained_at": datetime.now().astimezone().isoformat(timespec="days"),
+            "datasets": [
+                {"file": str(p), "sha256": _sha256(p)}
+                for p in (datasets or [])
+            ],
+        },
         "classes": [str(item) for item in nb.classes_],
         "analyzer": tfidf.analyzer,
         "ngram_range": list(tfidf.ngram_range),
         "sublinear_tf": tfidf.sublinear_tf,
         "norm": tfidf.norm,
         "lowercase": tfidf.lowercase,
-        "preprocessing": "flutter_id_v1",
+    }
+    # Tag preprocessing hanya untuk model yang dilatih pada teks ternormalisasi;
+    # model v1 (raw) sengaja tidak membawanya (kontrak usesApplicationPreprocessing=false).
+    if not raw_text:
+        payload["preprocessing"] = "flutter_id_v1"
+    payload.update({
         "vocabulary": {key: int(value) for key, value in tfidf.vocabulary_.items()},
         "idf": [round(float(value), 5) for value in tfidf.idf_],
         "class_log_prior": [round(float(value), 6) for value in nb.class_log_prior_],
         "feature_log_prob": [[round(float(value), 4) for value in row] for row in nb.feature_log_prob_],
         "threshold": threshold,
         "fallback_label": "Perlu Review",
-    }
+    })
     path.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
 
 
@@ -133,10 +163,13 @@ def main() -> None:
     parser.add_argument("--rules", type=Path, default=Path("../smart_receipt/assets/text_normalization_id.json"))
     parser.add_argument("--output", type=Path, default=Path("model_kategori_produk_real.json"))
     parser.add_argument("--threshold", type=float, default=0.90)
+    parser.add_argument("--raw-text", action="store_true",
+                        help="Latih pada receipt_text mentah tanpa preprocessing — "
+                             "kontrak model v1 yang dikirim ke aplikasi.")
     args = parser.parse_args()
 
     preprocessor = FlutterPreprocessor(args.rules)
-    base = load_csv(args.base, preprocessor)
+    base = load_csv(args.base, preprocessor, raw_text=args.raw_text)
     train = base[base["split"] == "train"]
     validation = base[base["split"] == "val"]
     test = base[base["split"] == "test"]
@@ -144,9 +177,9 @@ def main() -> None:
     val_products = set(validation.get("nama_produk", pd.Series(dtype=str)))
     # Produk val+test tidak boleh muncul di data latih saat metrik dilaporkan,
     # dan produk test tidak boleh muncul di model ekspor akhir.
-    catalog_raw = [load_csv(path, preprocessor) for path in args.catalog]
+    catalog_raw = [load_csv(path, preprocessor, raw_text=args.raw_text) for path in args.catalog]
     catalog_train = [exclude_products(frame, val_products | test_products) for frame in catalog_raw]
-    real_train = [load_csv(path, preprocessor) for path in args.real]
+    real_train = [load_csv(path, preprocessor, raw_text=args.raw_text) for path in args.real]
     training = pd.concat([train, *catalog_train, *real_train], ignore_index=True)
 
     model = Pipeline([
@@ -161,7 +194,7 @@ def main() -> None:
               f"macro_f1={f1_score(frame['kategori'], prediction, average='macro'):.3f}")
 
     if args.real_test:
-        real_test = load_csv(args.real_test, preprocessor)
+        real_test = load_csv(args.real_test, preprocessor, raw_text=args.raw_text)
         prediction = model.predict(real_test["text"])
         print("\nREAL HELD-OUT TEST")
         print(f"n={len(real_test)}, accuracy={accuracy_score(real_test['kategori'], prediction):.3f}, "
@@ -173,7 +206,8 @@ def main() -> None:
     export_catalog = [exclude_products(frame, test_products) for frame in catalog_raw]
     all_training = pd.concat([export_train, *export_catalog], ignore_index=True)
     model.fit(all_training["text"], all_training["kategori"])
-    export_model(model, args.output, args.threshold)
+    export_model(model, args.output, args.threshold,
+                 datasets=[args.base, *args.catalog], raw_text=args.raw_text)
     joblib.dump(model, args.output.with_suffix(".joblib"))
     print(f"\nExported {args.output} and {args.output.with_suffix('.joblib')}")
 

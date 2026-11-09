@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +38,38 @@ void main() {
     // know: it only applies IndonesianTextPreprocessor when this is true.
     // Either value is valid, but it has to be deliberate.
     expect(engine.usesApplicationPreprocessing, isA<bool>());
+  });
+
+  test('shipped model carries provenance metadata', () {
+    final Map<String, dynamic> decoded =
+        jsonDecode(modelJson) as Map<String, dynamic>;
+    final Map<String, dynamic> meta = decoded['meta'] as Map<String, dynamic>;
+
+    // Every shipped model must be traceable back to its dataset + trainer,
+    // so a re-export can never ship anonymously again.
+    expect(meta['trainer'], isA<String>());
+    expect(meta['mode'], anyOf('raw_text', 'flutter_preprocessed'));
+    expect(meta['trained_at'], isA<String>());
+    final List<dynamic> datasets = meta['datasets'] as List<dynamic>;
+    expect(datasets, isNotEmpty);
+    for (final dynamic d in datasets) {
+      final Map<String, dynamic> entry = d as Map<String, dynamic>;
+      expect(entry['file'], isA<String>());
+      expect(
+        (entry['sha256'] as String?) ?? '',
+        hasLength(64),
+        reason: 'dataset sha256 must be a full hex digest',
+      );
+    }
+
+    // The mode must agree with the engine's preprocessing contract.
+    final TfidfNaiveBayesEngine engine = TfidfNaiveBayesEngine();
+    engine.loadFromJsonString(modelJson);
+    expect(
+      engine.usesApplicationPreprocessing,
+      meta['mode'] == 'flutter_preprocessed',
+      reason: 'meta.mode and usesApplicationPreprocessing must agree',
+    );
   });
 
   test('shipped model keeps its measured accuracy on the bundled eval set', () {
