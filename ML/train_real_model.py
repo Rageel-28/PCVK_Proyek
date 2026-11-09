@@ -148,7 +148,9 @@ def export_model(model: Pipeline, path: Path, threshold: float,
         "idf": [round(float(value), 5) for value in tfidf.idf_],
         "class_log_prior": [round(float(value), 6) for value in nb.class_log_prior_],
         "feature_log_prob": [[round(float(value), 4) for value in row] for row in nb.feature_log_prob_],
-        "threshold": threshold,
+        # Nama key mengikuti skema yang dikirim: engine Dart membaca
+        # `review_margin` (key `threshold` versi lama sengaja diabaikan).
+        "review_margin": threshold,
         "fallback_label": "Perlu Review",
     })
     path.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
