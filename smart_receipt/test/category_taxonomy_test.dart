@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:smart_receipt/models/models.dart';
+import 'package:smart_receipt/ocr/ocr_abbreviations.dart';
 import 'package:smart_receipt/ocr/tfidf_classifier.dart';
 import 'package:smart_receipt/services/ml_classifier_service.dart';
 import 'package:smart_receipt/services/model_evaluator.dart';
@@ -241,6 +242,56 @@ void main() {
           reason: 'predict("$text") must use the raw-text contract',
         );
       });
+    });
+
+    test('predictBest with no abbreviations matches single-pass predict',
+        () async {
+      final MLClassifierService service = MLClassifierService();
+      expect(await service.loadModel(), isTrue);
+
+      const List<String> names = <String>[
+        'SABUN LIFEBUOY',
+        'INDOMIE GORENG',
+        'AQUA 600ML',
+      ];
+      for (final String name in names) {
+        final TfidfPrediction single = service.predict(name);
+        final TfidfPrediction best = service.predictBest(name);
+        expect(best.categoryId, single.categoryId,
+            reason: 'predictBest("$name") must not change the prediction '
+                'when the expander leaves the text untouched');
+        expect(best.confidence, single.confidence);
+      }
+    });
+
+    test('predictBest prefers the expanded reading on abbreviations',
+        () async {
+      final MLClassifierService service = MLClassifierService();
+      expect(await service.loadModel(), isTrue);
+
+      // 'RDSO' is a minimarket abbreviation the raw-text model has never
+      // seen; the expander restores it. The ensemble must not return a
+      // weaker-margin raw prediction than the expanded one.
+      const String abbreviated = 'RDSO 900G';
+      final OcrAbbreviationExpander expander = OcrAbbreviationExpander();
+      final String expanded = expander.expand(abbreviated);
+      expect(expanded, isNot(equals(abbreviated)));
+
+      final TfidfPrediction best = service.predictBest(abbreviated);
+      final TfidfPrediction rawPrediction = service.predict(abbreviated);
+      final TfidfPrediction expandedPrediction = service.predict(expanded);
+
+      expect(best.margin,
+          greaterThanOrEqualTo(rawPrediction.margin > expandedPrediction.margin
+              ? rawPrediction.margin
+              : expandedPrediction.margin));
+    });
+
+    test('predictBest degrades gracefully when the model is not ready', () {
+      final MLClassifierService service = MLClassifierService();
+      final TfidfPrediction best = service.predictBest('INDOMIE GORENG');
+      expect(best.categoryId, kFallbackCategoryId);
+      expect(best.needsReview, isTrue);
     });
   });
 }

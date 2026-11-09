@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../theme/app_colors.dart';
 import '../navigation/app_route.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/receipt_photo_preview.dart';
 import '../models/models.dart';
-import '../ocr/ocr_abbreviations.dart';
 import '../ocr/ocr_service.dart';
 import '../ocr/receipt_classifier.dart';
 import '../ocr/receipt_parser.dart';
@@ -39,8 +39,8 @@ class CategoryClassificationScreen extends StatefulWidget {
 class _CategoryClassificationScreenState
     extends State<CategoryClassificationScreen> {
   final ReceiptClassifier _fallbackClassifier = ReceiptClassifier();
-  final MLClassifierService _ml = MLClassifierService();
 
+  late MLClassifierService _ml;
   late final List<String> _names;
   List<ItemPrediction> _predictions = const <ItemPrediction>[];
   int _reviewCount = 0;
@@ -50,24 +50,21 @@ class _CategoryClassificationScreenState
   @override
   void initState() {
     super.initState();
+    _ml = context.read<MLClassifierService>();
     _names = widget.scan.parsed.items
         .map((ParsedItem i) => i.name)
         .toList();
     _loadAndClassify();
   }
 
-  @override
-  void dispose() {
-    _ml.dispose();
-    super.dispose();
-  }
-
-  /// Loads the exported TF-IDF + Naive Bayes model, then classifies every item.
+  /// Classifies every item with the app-wide model service.
   ///
   /// Without the model we fall back to the built-in lexicon classifier so the
   /// scan flow never dead-ends on a classification error.
   Future<void> _loadAndClassify() async {
-    final bool ready = await _ml.loadModel();
+    // The service starts loading in main(); give it one awaited try here so a
+    // scan started immediately at app launch still waits for the model.
+    final bool ready = _ml.isReady || await _ml.loadModel();
     if (!mounted) {
       return;
     }
@@ -83,30 +80,11 @@ class _CategoryClassificationScreenState
     });
   }
 
-  /// Expands minimarket abbreviations before classification.
-  final OcrAbbreviationExpander _expander = OcrAbbreviationExpander();
-
   ItemPrediction _classifyOne(String name) {
-    // Classify the raw OCR text first: the exported model was trained on raw
-    // item names with a char n-gram analyzer, so brand tokens like "lifebuoy"
-    // that survived OCR intact should not be rewritten.
-    final TfidfPrediction rawPrediction = _ml.predict(name);
-
-    // Also classify the abbreviation-expanded text. Minimarket receipts
-    // truncate aggressively ("GRG" = goreng, "BTL" = botol, "RDSO" = rinso),
-    // and the model has never seen these abbreviations. Expanding first gives
-    // the char n-grams something to match against.
-    final String expanded = _expander.expand(name);
-    final TfidfPrediction expandedPrediction =
-        expanded != name ? _ml.predict(expanded) : rawPrediction;
-
-    // Pick whichever prediction the model is more confident about (higher
-    // margin = more separation between the top two classes).
-    final TfidfPrediction best =
-        expandedPrediction.margin > rawPrediction.margin
-            ? expandedPrediction
-            : rawPrediction;
-
+    // The raw-vs-abbreviation-expanded ensemble (pick the higher-margin
+    // reading) is owned by the model service, so it is testable without a
+    // widget and identical across every caller.
+    final TfidfPrediction best = _ml.predictBest(name);
     return ItemPrediction(
       name: name,
       category: kCategoryNameForId(best.categoryId),

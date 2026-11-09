@@ -7,6 +7,7 @@ import 'package:smart_receipt/screens/analysis.dart';
 import 'package:smart_receipt/screens/category_classification.dart';
 import 'package:smart_receipt/screens/empty_state.dart';
 import 'package:smart_receipt/main.dart';
+import 'package:smart_receipt/services/ml_classifier_service.dart';
 import 'package:smart_receipt/models/models.dart';
 import 'package:smart_receipt/ocr/image_quality.dart';
 import 'package:smart_receipt/ocr/ocr_raw_text.dart';
@@ -129,8 +130,15 @@ void main() {
 
     for (final Widget screen in screens) {
       await tester.pumpWidget(
-        ChangeNotifierProvider<ReceiptProvider>(
-          create: (_) => ReceiptProvider(),
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<ReceiptProvider>(
+              create: (_) => ReceiptProvider(),
+            ),
+            Provider<MLClassifierService>(
+              create: (_) => MLClassifierService(),
+            ),
+          ],
           child: MaterialApp(home: screen),
         ),
       );

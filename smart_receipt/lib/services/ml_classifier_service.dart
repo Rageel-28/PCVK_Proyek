@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/categories.dart';
+import '../ocr/ocr_abbreviations.dart';
 import '../ocr/tfidf_classifier.dart';
 import 'text_normalizer.dart';
 
@@ -82,6 +83,33 @@ class MLClassifierService {
   /// Prefer [predict] when the confidence or label is needed, e.g. to show the
   /// user why an item was categorised a certain way.
   int predictCategoryId(String rawText) => predict(rawText).categoryId;
+
+  /// Expands minimarket abbreviations before classification.
+  final OcrAbbreviationExpander _expander = OcrAbbreviationExpander();
+
+  /// Ensemble prediction over one OCR item name.
+  ///
+  /// Classifies the raw text and — when the abbreviation expander changed it —
+  /// the expanded text, then keeps whichever reading the model separates more
+  /// clearly (higher [TfidfPrediction.margin]). Minimarket receipts truncate
+  /// aggressively ("GRG" = goreng, "BTL" = botol, "RDSO" = rinso), and the
+  /// raw-text model has never seen those tokens, so a partial restoration
+  /// gives the char n-grams something to match against.
+  ///
+  /// Use [predict] for single-pass raw-text classification (the model
+  /// evaluator's contract); use this wherever a scan surfaces items to the
+  /// user.
+  TfidfPrediction predictBest(String rawText) {
+    final TfidfPrediction rawPrediction = predict(rawText);
+    final String expanded = _expander.expand(rawText);
+    if (expanded == rawText) {
+      return rawPrediction;
+    }
+    final TfidfPrediction expandedPrediction = predict(expanded);
+    return expandedPrediction.margin > rawPrediction.margin
+        ? expandedPrediction
+        : rawPrediction;
+  }
 
   void dispose() {}
 }

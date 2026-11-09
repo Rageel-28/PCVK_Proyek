@@ -5,6 +5,7 @@ import 'theme/app_colors.dart';
 import 'providers/receipt_provider.dart';
 import 'screens/scan_receipt.dart';
 import 'screens/splash_screen.dart';
+import 'services/ml_classifier_service.dart';
 import 'theme/theme_controller.dart';
 
 Future<void> main() async {
@@ -81,6 +82,12 @@ class _SmartReceiptAppState extends State<SmartReceiptApp>
         // Local SQLite storage for saved receipts.
         ChangeNotifierProvider<ReceiptProvider>(
           create: (_) => ReceiptProvider()..loadData(),
+        ),
+        // TF-IDF + Naive Bayes model, loaded once for the whole app
+        // (parsing the asset on every screen visit cost ~hundreds of ms).
+        Provider<MLClassifierService>(
+          create: (_) => MLClassifierService()..loadModel(),
+          dispose: (_, MLClassifierService s) => s.dispose(),
         ),
       ],
       child: ThemeScope(
