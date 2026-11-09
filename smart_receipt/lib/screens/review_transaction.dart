@@ -16,7 +16,6 @@ import '../ocr/receipt_classifier.dart';
 import '../ocr/receipt_parser.dart';
 import '../providers/receipt_provider.dart';
 import '../services/correction_training_service.dart';
-import '../services/receipt_image_store.dart';
 import '../theme/theme_controller.dart';
 import 'transaction_saved.dart';
 
@@ -256,12 +255,9 @@ class _ReviewTransactionScreenState extends State<ReviewTransactionScreen> {
     final ReceiptProvider provider =
         Provider.of<ReceiptProvider>(context, listen: false);
 
-    // Copy the capture out of the temporary directory before it is referenced
-    // by a row: iOS purges temp files, which would leave the history preview
-    // pointing at nothing.
-    final String? storedImagePath =
-        await ReceiptImageStore().persist(widget.scan.sourcePath);
-
+    // The provider copies the capture out of the temporary directory into
+    // permanent storage (iOS purges temp files, which would leave the history
+    // preview pointing at nothing); the screen only hands over the temp path.
     final db.Receipt receipt = db.Receipt(
       storeName: _store,
       transactionDate: _date,
@@ -269,7 +265,7 @@ class _ReviewTransactionScreenState extends State<ReviewTransactionScreen> {
       taxAmount: 0,
       subtotal: _itemsTotal.toDouble(),
       paymentMethod: widget.scan.parsed.paymentMethod,
-      imagePath: storedImagePath,
+      imagePath: widget.scan.sourcePath,
       ocrText: widget.scan.raw.fullText,
       status: 'saved',
       createdAt: DateTime.now(),

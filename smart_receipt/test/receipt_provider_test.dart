@@ -43,6 +43,21 @@ Receipt _receipt({
   );
 }
 
+/// Image store that counts persist calls so tests can pin the exact number
+/// of times a photo is written during a save flow.
+class _CountingImageStore extends ReceiptImageStore {
+  _CountingImageStore({required Directory directory})
+      : super(directory: directory);
+
+  int persistCallCount = 0;
+
+  @override
+  Future<String?> persist(String? sourcePath) {
+    persistCallCount += 1;
+    return super.persist(sourcePath);
+  }
+}
+
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -184,6 +199,58 @@ void main() {
     final String storedPath = saved.imagePath!;
     await provider.deleteReceipt(id);
     expect(File(storedPath).existsSync(), isFalse);
+  });
+
+  test('addReceipt persists the photo exactly once', () async {
+    final _CountingImageStore countingStore =
+        _CountingImageStore(directory: dir);
+    final ReceiptProvider countingProvider = ReceiptProvider(
+      dbHelper: helper,
+      imageStore: countingStore,
+    );
+    await countingProvider.loadData();
+
+    final File capturedTemp = File(p.join(dir.path, 'temp_once.jpg'))
+      ..writeAsBytesSync(<int>[0xFF, 0xD8, 0xFF, 0xD9]);
+
+    await countingProvider.addReceipt(
+      _receipt(
+        store: 'Sekali Simpan',
+        date: DateTime.now(),
+        total: 10000,
+        categoryId: 1,
+        itemTotal: 10000,
+        imagePath: capturedTemp.path,
+      ),
+    );
+
+    expect(countingStore.persistCallCount, 1);
+    final Receipt saved = countingProvider.receipts.single;
+    expect(saved.imagePath, isNot(equals(capturedTemp.path)));
+    expect(File(saved.imagePath!).existsSync(), isTrue);
+  });
+
+  test('addReceipt with null imagePath never calls persist', () async {
+    final _CountingImageStore countingStore =
+        _CountingImageStore(directory: dir);
+    final ReceiptProvider countingProvider = ReceiptProvider(
+      dbHelper: helper,
+      imageStore: countingStore,
+    );
+    await countingProvider.loadData();
+
+    await countingProvider.addReceipt(
+      _receipt(
+        store: 'Tanpa Foto',
+        date: DateTime.now(),
+        total: 10000,
+        categoryId: 1,
+        itemTotal: 10000,
+      ),
+    );
+
+    expect(countingStore.persistCallCount, 0);
+    expect(countingProvider.receipts.single.imagePath, isNull);
   });
 
   test('category names resolve through the seeded categories', () {
