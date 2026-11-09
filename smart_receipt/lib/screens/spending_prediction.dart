@@ -7,7 +7,6 @@ import '../widgets/charts.dart';
 import '../models/models.dart';
 import '../models/receipt_model.dart' as db;
 import '../providers/receipt_provider.dart';
-import '../services/spending_analytics.dart';
 import '../services/spending_forecaster.dart';
 import '../theme/theme_controller.dart';
 
@@ -26,8 +25,7 @@ class SpendingPredictionScreen extends StatelessWidget {
 
     // Months before the first receipt are dropped so they do not act as zero
     // data points in the regression.
-    final List<db.MonthlyTotal> series =
-        SpendingAnalytics.trimLeadingEmpty(provider.monthlyTotals);
+    final List<db.MonthlyTotal> series = provider.trimmedMonthlyTotals;
     final ForecastResult forecast = SpendingForecaster.forecast(series);
 
     return Scaffold(
@@ -147,9 +145,9 @@ class _PredictionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<Color>? bannerGradient = AppColors.spendBannerGradient;
-    final DateTime nextMonth = SpendingAnalytics.addMonths(
-      series.last.month,
-      1,
+    final DateTime nextMonth = DateTime(
+      series.last.month.year,
+      series.last.month.month + 1,
     );
     final double? change = forecast.changeFromLastMonth;
     final bool up = (change ?? 0) >= 0;

@@ -9,7 +9,6 @@ import '../widgets/charts.dart';
 import '../models/models.dart';
 import '../models/receipt_model.dart' as db;
 import '../providers/receipt_provider.dart';
-import '../services/spending_analytics.dart';
 import 'spending_prediction.dart';
 import '../theme/theme_controller.dart';
 
@@ -105,33 +104,24 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       required DateTime toExclusive,
       required int months,
     }) {
-      final double total = SpendingAnalytics.totalBetween(
-        provider.receipts,
+      final PeriodSummary summary = provider.periodSummary(
         from: from,
         toExclusive: toExclusive,
-      );
-      final double previous = SpendingAnalytics.totalBetween(
-        provider.receipts,
-        from: SpendingAnalytics.addMonths(from, -months),
-        toExclusive: from,
+        months: months,
       );
       final int days = now.isAfter(from)
           ? now.difference(from).inDays + 1
           : 1;
       return _Period(
         label: label,
-        total: total,
+        total: summary.total,
         range: _rangeLabel(from, toExclusive),
         from: from,
         toExclusive: toExclusive,
         months: months,
-        count: SpendingAnalytics.countBetween(
-          provider.receipts,
-          from: from,
-          toExclusive: toExclusive,
-        ),
+        count: summary.count,
         days: days,
-        growth: previous == 0 ? null : (total - previous) / previous,
+        growth: summary.growth,
       );
     }
 
@@ -144,7 +134,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       ),
       make(
         label: '3 Bulan',
-        from: SpendingAnalytics.addMonths(thisMonth, -2),
+        from: DateTime(now.year, now.month - 2),
         toExclusive: nextMonth,
         months: 3,
       ),
@@ -158,14 +148,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   List<_CategorySpend> _buildCategories(ReceiptProvider provider, _Period p) {
-    final Map<String, double> spending = SpendingAnalytics.byCategory(
-      provider.receipts,
-      <int, String>{
-        for (final db.Category c in provider.categories) c.id: c.name,
-      },
-      from: p.from,
-      toExclusive: p.toExclusive,
-    );
+    final Map<String, double> spending = provider
+        .periodSummary(from: p.from, toExclusive: p.toExclusive, months: p.months)
+        .byCategory;
     final List<MapEntry<String, double>> entries = spending.entries.toList()
       ..sort((MapEntry<String, double> a, MapEntry<String, double> b) =>
           b.value.compareTo(a.value));

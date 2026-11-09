@@ -253,6 +253,83 @@ void main() {
     expect(countingProvider.receipts.single.imagePath, isNull);
   });
 
+  test('periodSummary matches SpendingAnalytics for a 3-month window', () async {
+    final DateTime now = DateTime.now();
+    await provider.addReceipt(_receipt(
+      store: 'Bulan Ini',
+      date: DateTime(now.year, now.month, 5),
+      total: 75000,
+      categoryId: 1,
+      itemTotal: 75000,
+    ));
+    await provider.addReceipt(_receipt(
+      store: 'Dua Bulan Lalu',
+      date: DateTime(now.year, now.month - 2, 10),
+      total: 50000,
+      categoryId: 2,
+      itemTotal: 50000,
+    ));
+
+    final DateTime nextMonth = DateTime(now.year, now.month + 1);
+    final DateTime threeMonthsAgo = DateTime(now.year, now.month - 2);
+
+    final PeriodSummary summary = provider.periodSummary(
+      from: threeMonthsAgo,
+      toExclusive: nextMonth,
+      months: 3,
+    );
+
+    expect(summary.total, 125000);
+    expect(summary.count, 2);
+    expect(summary.byCategory['Makanan'], 75000);
+    expect(summary.byCategory['Minuman'], 50000);
+    expect(summary.growth, isNull); // previous 3-month window is empty
+  });
+
+  test('periodSummary growth compares with the previous window', () async {
+    final DateTime now = DateTime.now();
+    await provider.addReceipt(_receipt(
+      store: 'Kemarin',
+      date: DateTime(now.year, now.month - 1, 10),
+      total: 100000,
+      categoryId: 1,
+      itemTotal: 100000,
+    ));
+    await provider.addReceipt(_receipt(
+      store: 'Sekarang',
+      date: DateTime(now.year, now.month, 3),
+      total: 150000,
+      categoryId: 1,
+      itemTotal: 150000,
+    ));
+
+    final DateTime thisMonth = DateTime(now.year, now.month);
+    final PeriodSummary summary = provider.periodSummary(
+      from: thisMonth,
+      toExclusive: DateTime(now.year, now.month + 1),
+      months: 1,
+    );
+
+    expect(summary.total, 150000);
+    expect(summary.growth, closeTo(0.5, 1e-9));
+  });
+
+  test('trimmedMonthlyTotals drops leading empty months', () async {
+    final DateTime now = DateTime.now();
+    // First receipt lands in the 3rd of the 6 default months.
+    await provider.addReceipt(_receipt(
+      store: 'Bulan Ketiga',
+      date: DateTime(now.year, now.month - 3, 8),
+      total: 40000,
+      categoryId: 1,
+      itemTotal: 40000,
+    ));
+
+    final List<MonthlyTotal> trimmed = provider.trimmedMonthlyTotals;
+    expect(trimmed.length, 4); // months -3, -2, -1, 0
+    expect(trimmed.first.total, 40000);
+  });
+
   test('category names resolve through the seeded categories', () {
     expect(provider.categoryNameFor(1), 'Makanan');
     expect(provider.categoryNameFor(999), 'Lainnya');

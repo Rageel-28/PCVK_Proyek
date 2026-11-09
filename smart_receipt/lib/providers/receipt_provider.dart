@@ -5,6 +5,32 @@ import '../models/receipt_model.dart';
 import '../services/receipt_image_store.dart';
 import '../services/spending_analytics.dart';
 
+/// Aggregated spending for an arbitrary period, exposed by
+/// [ReceiptProvider.periodSummary] so screens never re-derive totals from
+/// [SpendingAnalytics] on their own.
+class PeriodSummary {
+  const PeriodSummary({
+    required this.total,
+    required this.count,
+    required this.growth,
+    required this.byCategory,
+  });
+
+  /// Sum of receipt totals inside the period.
+  final double total;
+
+  /// Number of receipts inside the period.
+  final int count;
+
+  /// Fractional change versus the preceding window of the same length, or
+  /// null when that window was empty (a percentage against zero would be
+  /// misleading).
+  final double? growth;
+
+  /// Item-level spending per category name inside the period.
+  final Map<String, double> byCategory;
+}
+
 /// Single source of truth for saved receipts and the aggregates derived from
 /// them.
 ///
@@ -52,6 +78,47 @@ class ReceiptProvider with ChangeNotifier {
 
   /// Last six calendar months, oldest first, zero-filled.
   List<MonthlyTotal> get monthlyTotals => _monthlyTotals;
+
+  /// Last six calendar months, oldest first, zero-filled, with leading
+  /// empty months dropped (ready for the forecast regression).
+  List<MonthlyTotal> get trimmedMonthlyTotals =>
+      SpendingAnalytics.trimLeadingEmpty(_monthlyTotals);
+
+  /// Aggregated spending for `[from, toExclusive)`, with the growth fraction
+  /// versus the preceding window of [months] months. Screens use this instead
+  /// of calling [SpendingAnalytics] directly, so every derived number shares
+  /// the same freshness as the loaded receipts.
+  PeriodSummary periodSummary({
+    required DateTime from,
+    required DateTime toExclusive,
+    required int months,
+  }) {
+    final double total = SpendingAnalytics.totalBetween(
+      _receipts,
+      from: from,
+      toExclusive: toExclusive,
+    );
+    final double previous = SpendingAnalytics.totalBetween(
+      _receipts,
+      from: SpendingAnalytics.addMonths(from, -months),
+      toExclusive: from,
+    );
+    return PeriodSummary(
+      total: total,
+      count: SpendingAnalytics.countBetween(
+        _receipts,
+        from: from,
+        toExclusive: toExclusive,
+      ),
+      growth: previous == 0 ? null : (total - previous) / previous,
+      byCategory: SpendingAnalytics.byCategory(
+        _receipts,
+        _categoryNames,
+        from: from,
+        toExclusive: toExclusive,
+      ),
+    );
+  }
 
   /// Fractional change versus last month, or null when last month had no
   /// spending (a percentage against zero would be misleading).
