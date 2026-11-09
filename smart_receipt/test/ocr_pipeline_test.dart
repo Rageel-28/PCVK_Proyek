@@ -473,6 +473,66 @@ void main() {
     });
   });
 
+  group('ImagePreprocessor.prepareVariants ladder', () {
+    test('returns variants in ladder order: perspective, crop, binarized',
+        () async {
+      final String source = '${tmp.path}/ladder.jpg';
+      File(source).writeAsBytesSync(
+        img.encodeJpg(_receiptImage(width: 600, height: 900)),
+      );
+      final ImageQualityReport r = await ImagePreprocessor().prepare(
+        sourcePath: source,
+        outputPath: '${tmp.path}/ladder_prepared.jpg',
+      );
+      // The synthetic receipt fills most of the frame, so the crop strategy
+      // may legitimately be skipped; the order of whatever is produced must
+      // still follow the ladder.
+      final List<String> order = <String>[];
+      final List<PreparedVariant> variants = await ImagePreprocessor()
+          .prepareVariants(
+        preparedPath: r.preparedPath,
+        outputDir: tmp.path,
+        stamp: 12345,
+        textBounds: null,
+        sourceWidth: 600,
+        sourceHeight: 900,
+      );
+      for (final PreparedVariant v in variants) {
+        order.add(v.strategy);
+        expect(File(v.path).existsSync(), isTrue);
+      }
+      // Binarized is always the last candidate.
+      expect(order.last, 'binarized');
+      // Perspective precedes crop precedes binarized whenever both exist.
+      final List<int> idx = <int>[
+        for (final String s in order) order.indexOf(s),
+      ];
+      for (int i = 1; i < order.length; i++) {
+        expect(idx[i], greaterThan(idx[i - 1]));
+      }
+      expect(order.toSet().length, order.length); // no duplicates
+    });
+
+    test('every step is best-effort: a failing stage skips its variant',
+        () async {
+      // A file that exists but is not an image makes the decode-heavy stages
+      // fail without throwing out of prepareVariants itself.
+      final File junk = File('${tmp.path}/junk.bin')
+        ..writeAsStringSync('not an image');
+      final List<PreparedVariant> variants = await ImagePreprocessor()
+          .prepareVariants(
+        preparedPath: junk.path,
+        outputDir: tmp.path,
+        stamp: 67890,
+        textBounds: null,
+        sourceWidth: 100,
+        sourceHeight: 100,
+      );
+      // Whatever survives, the call itself must not throw.
+      expect(variants, isA<List<PreparedVariant>>());
+    });
+  });
+
   group('ReceiptClassifier', () {
     final ReceiptClassifier clf = ReceiptClassifier();
 

@@ -64,6 +64,18 @@ const double kBlurThreshold = 45;
 /// Below this mean luminance we treat the capture as low-light.
 const double kLowLightThreshold = 82;
 
+/// One alternative rendering of the prepared image, produced by
+/// [ImagePreprocessor.prepareVariants] for a second OCR pass.
+class PreparedVariant {
+  const PreparedVariant({required this.path, required this.strategy});
+
+  /// Path of the variant image on disk, ready for the recognizer.
+  final String path;
+
+  /// Which strategy produced it: 'perspective' | 'crop' | 'binarized'.
+  final String strategy;
+}
+
 class ImagePreprocessor {
   /// Longest edge used for OCR.
   ///
@@ -78,6 +90,111 @@ class ImagePreprocessor {
   /// text that came from a screenshot or a distant gallery shot still has
   /// enough pixels per character for the recognizer.
   static const int _minShortEdge = 900;
+
+  /// Builds the alternative renderings used by the OCR retry ladder, in the
+  /// order they should be attempted:
+  ///
+  ///   1. **perspective** — crop the receipt out of the surrounding frame and
+  ///      correct any projective distortion. Runs first so subsequent
+  ///      strategies operate on the tightest possible content region.
+  ///   2. **crop** — crop to the region that actually contains content
+  ///      (paper bounds preferred, ink bounds fallback, [textBounds] last
+  ///      resort) and scale it up, but only when that region covers less
+  ///      than 90% of the frame.
+  ///   3. **binarized** — local binarisation for faded thermal print and
+  ///      uneven lighting. Always offered; the caller decides (via its own
+  ///      weakness check) whether to spend a recognition pass on it.
+  ///
+  /// Every stage is best-effort: a stage that fails is skipped, not thrown.
+  Future<List<PreparedVariant>> prepareVariants({
+    required String preparedPath,
+    required String outputDir,
+    required int stamp,
+    ImageRegion? textBounds,
+    double sourceWidth = 0,
+    double sourceHeight = 0,
+  }) async {
+    final List<PreparedVariant> variants = <PreparedVariant>[];
+
+    // 1. Perspective correction.
+    try {
+      final String perspPath = '$outputDir/ocr_persp_$stamp.jpg';
+      final String result = await preparePerspectiveCorrected(
+        preparedPath: preparedPath,
+        outputPath: perspPath,
+      );
+      if (result == perspPath) {
+        variants.add(
+          PreparedVariant(path: perspPath, strategy: 'perspective'),
+        );
+      }
+    } catch (_) {
+      // Ignore and continue.
+    }
+
+    // 2. Content crop. Paper bounds are preferred over ink bounds: on a photo
+    //    taken on a desk the keyboard is darker and larger than the print, so
+    //    an ink-based box swallows it. Ink bounds remain the fallback for
+    //    tightly framed shots where the paper fills the frame. OCR text bounds
+    //    are the last resort, since the first pass is exactly what failed.
+    ImageRegion? region;
+    try {
+      region = await detectPaperBounds(preparedPath);
+    } catch (_) {
+      region = null;
+    }
+    if (region == null) {
+      try {
+        region = await detectInkBounds(preparedPath);
+      } catch (_) {
+        region = null;
+      }
+    }
+    region ??= textBounds;
+
+    if (region != null) {
+      final double imageArea = sourceWidth * sourceHeight;
+      final double regionArea = region.width * region.height;
+      if (imageArea > 0 && regionArea / imageArea < 0.9) {
+        try {
+          final String cropPath = '$outputDir/ocr_crop_$stamp.jpg';
+          final String result = await prepareCrop(
+            preparedPath: preparedPath,
+            outputPath: cropPath,
+            left: region.left,
+            top: region.top,
+            right: region.right,
+            bottom: region.bottom,
+          );
+          if (result == cropPath) {
+            variants.add(
+              PreparedVariant(path: cropPath, strategy: 'crop'),
+            );
+          }
+        } catch (_) {
+          // Ignore and continue with the other strategies.
+        }
+      }
+    }
+
+    // 3. Local binarisation — always the last candidate.
+    try {
+      final String binaryPath = '$outputDir/ocr_binary_$stamp.jpg';
+      final String result = await prepareBinarized(
+        preparedPath: preparedPath,
+        outputPath: binaryPath,
+      );
+      if (result == binaryPath) {
+        variants.add(
+          PreparedVariant(path: binaryPath, strategy: 'binarized'),
+        );
+      }
+    } catch (_) {
+      // Ignore.
+    }
+
+    return variants;
+  }
 
   /// Crops to a region of interest and upscales it for a second OCR pass.
   ///

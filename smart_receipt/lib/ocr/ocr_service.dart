@@ -187,8 +187,11 @@ class OcrService {
   }
 
   /// Retries OCR on better-prepared variants of the image and keeps the best
-  /// reading. Each attempt is best-effort: a failure leaves the previous result
-  /// in place rather than failing the scan.
+  /// reading. The variant ladder itself (perspective → crop → binarized) is
+  /// owned by the preprocessor; this orchestrator only recognizes, scores and
+  /// decides when a recognition pass is no longer worth spending. Each
+  /// attempt is best-effort: a failure leaves the previous result in place
+  /// rather than failing the scan.
   Future<ParsedReceipt> _retryOcr({
     required ImageQualityReport quality,
     required Directory dir,
@@ -200,89 +203,31 @@ class OcrService {
     ParsedReceipt best = parsed;
     OcrRawResult bestRaw = raw;
 
-    Future<void> attempt(String path) async {
-      final OcrRawResult retryRaw =
-          correctOcrText(await _engine.recognize(path));
-      final ParsedReceipt retryParsed = _parser.parse(retryRaw);
-      if (ReceiptParser.scoreOf(retryParsed) > ReceiptParser.scoreOf(best)) {
-        best = retryParsed;
-        bestRaw = retryRaw;
-      }
-    }
+    final List<PreparedVariant> variants = await _preprocessor.prepareVariants(
+      preparedPath: quality.preparedPath,
+      outputDir: dir.path,
+      stamp: stamp,
+      textBounds: _textBounds(raw),
+      sourceWidth: quality.width.toDouble(),
+      sourceHeight: quality.height.toDouble(),
+    );
 
-    // 1. Perspective correction — crop the receipt out of the surrounding frame
-    //    and correct any projective distortion. This runs first so subsequent
-    //    strategies operate on the tightest possible content region.
-    try {
-      final String perspPath = '${dir.path}/ocr_persp_$stamp.jpg';
-      final String result = await _preprocessor.preparePerspectiveCorrected(
-        preparedPath: quality.preparedPath,
-        outputPath: perspPath,
-      );
-      if (result == perspPath) {
-        await attempt(perspPath);
+    for (final PreparedVariant variant in variants) {
+      // Binarisation is the most expensive rescue for the least certain gain,
+      // so it only runs while the best reading still looks weak.
+      if (variant.strategy == 'binarized' && !_isWeak(best)) {
+        break;
       }
-    } catch (_) {
-      // Ignore and continue.
-    }
-
-    // 2. Crop to the region that actually contains content. This is what fixes
-    //    a gallery photo where the receipt occupies a corner of the frame: the
-    //    crop is scaled up, so the characters get more pixels than a re-read of
-    //    the full frame could ever give them.
-    //
-    //    Paper bounds are preferred over ink bounds: on a photo taken on a desk
-    //    the keyboard is darker and larger than the print, so an ink-based box
-    //    swallows it. Ink bounds remain the fallback for tightly framed shots
-    //    where the paper fills the frame. OCR text bounds are the last resort,
-    //    since the first pass is exactly what failed.
-    ImageRegion? region;
-    try {
-      region = await _preprocessor.detectPaperBounds(quality.preparedPath);
-    } catch (_) {
-      region = null;
-    }
-    if (region == null) {
       try {
-        region = await _preprocessor.detectInkBounds(quality.preparedPath);
-      } catch (_) {
-        region = null;
-      }
-    }
-    region ??= _textBounds(raw);
-
-    if (region != null) {
-      final double imageArea = quality.width * quality.height.toDouble();
-      final double regionArea = region.width * region.height;
-      if (imageArea > 0 && regionArea / imageArea < 0.9) {
-        try {
-          final String cropPath = '${dir.path}/ocr_crop_$stamp.jpg';
-          await _preprocessor.prepareCrop(
-            preparedPath: quality.preparedPath,
-            outputPath: cropPath,
-            left: region.left,
-            top: region.top,
-            right: region.right,
-            bottom: region.bottom,
-          );
-          await attempt(cropPath);
-        } catch (_) {
-          // Ignore and continue with the other strategies.
+        final OcrRawResult retryRaw =
+            correctOcrText(await _engine.recognize(variant.path));
+        final ParsedReceipt retryParsed = _parser.parse(retryRaw);
+        if (ReceiptParser.scoreOf(retryParsed) > ReceiptParser.scoreOf(best)) {
+          best = retryParsed;
+          bestRaw = retryRaw;
         }
-      }
-    }
-
-    // 3. Local binarisation, for faded thermal print and uneven lighting.
-    if (_isWeak(best)) {
-      try {
-        final String binaryPath = '${dir.path}/ocr_binary_$stamp.jpg';
-        await _preprocessor.prepareBinarized(
-          preparedPath: quality.preparedPath,
-          outputPath: binaryPath,
-        );
-        await attempt(binaryPath);
       } catch (_) {
-        // Ignore.
+        // Ignore and continue.
       }
     }
 
