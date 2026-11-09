@@ -122,6 +122,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         count: summary.count,
         days: days,
         growth: summary.growth,
+        summary: summary,
       );
     }
 
@@ -148,9 +149,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   List<_CategorySpend> _buildCategories(ReceiptProvider provider, _Period p) {
-    final Map<String, double> spending = provider
-        .periodSummary(from: p.from, toExclusive: p.toExclusive, months: p.months)
-        .byCategory;
+    final Map<String, double> spending = p.summary.byCategory;
     final List<MapEntry<String, double>> entries = spending.entries.toList()
       ..sort((MapEntry<String, double> a, MapEntry<String, double> b) =>
           b.value.compareTo(a.value));
@@ -195,6 +194,7 @@ class _Period {
     required this.count,
     required this.days,
     required this.growth,
+    required this.summary,
   });
 
   final String label;
@@ -209,6 +209,10 @@ class _Period {
   /// Fractional change versus the previous period of the same length, or null
   /// when that period had no spending.
   final double? growth;
+
+  /// The provider-computed summary this tab was built from, so the category
+  /// card reuses it instead of recomputing the same window.
+  final PeriodSummary summary;
 
   double get averagePerDay => days == 0 ? 0 : total / days;
 }

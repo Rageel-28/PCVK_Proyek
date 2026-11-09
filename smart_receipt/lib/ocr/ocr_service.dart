@@ -213,9 +213,10 @@ class OcrService {
     );
 
     for (final PreparedVariant variant in variants) {
-      // Binarisation is the most expensive rescue for the least certain gain,
-      // so it only runs while the best reading still looks weak.
-      if (variant.strategy == 'binarized' && !_isWeak(best)) {
+      // The last-resort rung (binarisation) is the most expensive rescue for
+      // the least certain gain, so it only runs while the best reading still
+      // looks weak.
+      if (variant.kind == VariantKind.lastResort && !_isWeak(best)) {
         break;
       }
       try {

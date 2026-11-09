@@ -64,16 +64,36 @@ const double kBlurThreshold = 45;
 /// Below this mean luminance we treat the capture as low-light.
 const double kLowLightThreshold = 82;
 
+/// What kind of ladder rung a [PreparedVariant] is, so the orchestrator can
+/// apply its cost policy without parsing preprocessor-internal strategy
+/// names.
+enum VariantKind {
+  /// A normal second attempt: always worth a recognition pass.
+  normal,
+
+  /// An expensive rescue for uncertain gain: the caller may skip recognizing
+  /// it when the best reading so far is already good.
+  lastResort,
+}
+
 /// One alternative rendering of the prepared image, produced by
 /// [ImagePreprocessor.prepareVariants] for a second OCR pass.
 class PreparedVariant {
-  const PreparedVariant({required this.path, required this.strategy});
+  const PreparedVariant({
+    required this.path,
+    required this.strategy,
+    required this.kind,
+  });
 
   /// Path of the variant image on disk, ready for the recognizer.
   final String path;
 
-  /// Which strategy produced it: 'perspective' | 'crop' | 'binarized'.
+  /// Human-readable label of the producing strategy ('perspective' |
+  /// 'crop' | 'binarized'); for logging and tests.
   final String strategy;
+
+  /// Semantic kind of rung; the orchestrator's cost policy keys off this.
+  final VariantKind kind;
 }
 
 class ImagePreprocessor {
@@ -125,7 +145,11 @@ class ImagePreprocessor {
       );
       if (result == perspPath) {
         variants.add(
-          PreparedVariant(path: perspPath, strategy: 'perspective'),
+          PreparedVariant(
+            path: perspPath,
+            strategy: 'perspective',
+            kind: VariantKind.normal,
+          ),
         );
       }
     } catch (_) {
@@ -168,7 +192,11 @@ class ImagePreprocessor {
           );
           if (result == cropPath) {
             variants.add(
-              PreparedVariant(path: cropPath, strategy: 'crop'),
+              PreparedVariant(
+                path: cropPath,
+                strategy: 'crop',
+                kind: VariantKind.normal,
+              ),
             );
           }
         } catch (_) {
@@ -186,7 +214,11 @@ class ImagePreprocessor {
       );
       if (result == binaryPath) {
         variants.add(
-          PreparedVariant(path: binaryPath, strategy: 'binarized'),
+          PreparedVariant(
+            path: binaryPath,
+            strategy: 'binarized',
+            kind: VariantKind.lastResort,
+          ),
         );
       }
     } catch (_) {
@@ -751,55 +783,6 @@ class ImagePreprocessor {
         }
       }
     }
-  }
-
-  /// Applies unsharp mask sharpening to an already-prepared image and writes
-  /// the result to [outputPath].
-  ///
-  /// Used when blur is detected: a Gaussian-blurred copy is subtracted from the
-  /// original (the classic unsharp mask formula) to accentuate edges and make
-  /// faint strokes more distinct for the recognizer.
-  ///
-  ///   sharpened = original + amount × (original − blurred)
-  ///
-  /// The amount is capped so that noise in blank-paper regions is not amplified
-  /// into false strokes, which would confuse ML Kit's line detector.
-  Future<String> prepareSharpened({
-    required String preparedPath,
-    required String outputPath,
-    double amount = 1.2,
-  }) async {
-    final img.Image? decoded = await _decode(preparedPath);
-    if (decoded == null) {
-      return preparedPath;
-    }
-
-    // Blur radius chosen so individual character strokes stay intact but
-    // low-frequency haze (camera motion blur, defocus) is captured.
-    final img.Image blurred = img.gaussianBlur(decoded, radius: 2);
-
-    final img.Image sharpened = img.Image(
-      width: decoded.width,
-      height: decoded.height,
-      numChannels: decoded.numChannels,
-    );
-
-    for (int y = 0; y < decoded.height; y++) {
-      for (int x = 0; x < decoded.width; x++) {
-        final img.Pixel orig = decoded.getPixel(x, y);
-        final img.Pixel blur = blurred.getPixel(x, y);
-        final img.Pixel dst = sharpened.getPixel(x, y);
-
-        dst.r = (orig.r + amount * (orig.r - blur.r)).clamp(0, 255).round();
-        dst.g = (orig.g + amount * (orig.g - blur.g)).clamp(0, 255).round();
-        dst.b = (orig.b + amount * (orig.b - blur.b)).clamp(0, 255).round();
-      }
-    }
-
-    final File out = File(outputPath);
-    out.parent.createSync(recursive: true);
-    await out.writeAsBytes(img.encodeJpg(sharpened, quality: 92));
-    return outputPath;
   }
 
   /// Corrects perspective distortion caused by photographing a receipt at an
