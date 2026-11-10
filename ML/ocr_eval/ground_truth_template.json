@@ -1,0 +1,18 @@
+{
+  "_petunjuk": "Isi satu entri per struk yang Anda scan. db_id = id receipt di database app (lihat README). name/qty/price = isi ASLI struk (ground truth). Contoh di bawah = struk Indomaret 2016 yang sudah di-scan.",
+  "receipts": [
+    {
+      "db_id": 1,
+      "store": "Indomaret",
+      "date": "2016-09-14",
+      "total": 33900,
+      "items": [
+        { "name": "ROTI KRIM KEJU", "qty": 4, "price": 4500 },
+        { "name": "CIMORY MIX BERRY", "qty": 1, "price": 8500 },
+        { "name": "CAFELA ESPRESSO 200ML", "qty": 1, "price": 3500 },
+        { "name": "FF LOW FAT VANILLA", "qty": 1, "price": 5200 },
+        { "name": "PLASTIK", "qty": 1, "price": 1 }
+      ]
+    }
+  ]
+}
