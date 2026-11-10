@@ -95,6 +95,115 @@ class _ReviewTransactionScreenState extends State<ReviewTransactionScreen> {
   /// discount/fee we did not model, or when the parser missed/misread a line.
   int get _totalAdjustment => _receiptTotal - _itemsTotal;
 
+  /// Adds a line item by hand. This is the human-in-the-loop path for the
+  /// cases OCR cannot recover on its own (a price-less product line on a
+  /// faded/curled thermal receipt). The total-mismatch warning points here.
+  Future<void> _addManualItem() async {
+    final (String name, int qty, int price, String category)? added =
+        await showDialog<(String, int, int, String)>(
+      context: context,
+      builder: (BuildContext context) {
+        final TextEditingController nameCtrl = TextEditingController();
+        final TextEditingController qtyCtrl =
+            TextEditingController(text: '1');
+        final TextEditingController priceCtrl = TextEditingController();
+        String category = 'Lainnya';
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setSheetState) {
+            return AlertDialog(
+              title: const Text('Tambah Item Manual'),
+              content: SizedBox(
+                width: 340,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    TextField(
+                      controller: nameCtrl,
+                      decoration:
+                          const InputDecoration(labelText: 'Nama item'),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: TextField(
+                            controller: qtyCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                const InputDecoration(labelText: 'Qty'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: priceCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                const InputDecoration(labelText: 'Harga'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButton<String>(
+                      value: category,
+                      isExpanded: true,
+                      onChanged: (String? value) {
+                        setSheetState(() => category = value ?? 'Lainnya');
+                      },
+                      items: <DropdownMenuItem<String>>[
+                        for (final AppCategory c in kAppCategories)
+                          DropdownMenuItem(
+                            value: c.name,
+                            child: Text(c.name),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    final String name = nameCtrl.text.trim();
+                    final int qty = int.tryParse(qtyCtrl.text.trim()) ?? 1;
+                    final int price = int.tryParse(
+                            priceCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ??
+                        0;
+                    if (name.isEmpty || price <= 0) {
+                      return;
+                    }
+                    Navigator.pop(
+                      context,
+                      (name, qty < 1 ? 1 : qty, price, category),
+                    );
+                  },
+                  child: const Text('Tambah'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    if (added != null) {
+      setState(() {
+        _items.add(
+          TransactionItem(
+            name: added.$1,
+            qty: added.$2,
+            price: added.$3,
+            category: added.$4,
+          ),
+        );
+      });
+    }
+  }
+
   Future<void> _editCategory(int index) async {
     final String current = _items[index].category;
     final String? selected = await showModalBottomSheet<String>(
@@ -223,7 +332,7 @@ class _ReviewTransactionScreenState extends State<ReviewTransactionScreen> {
                     SecondaryButton(
                       label: 'Tambah Item',
                       icon: Icons.add,
-                      onPressed: () {},
+                      onPressed: _addManualItem,
                     ),
                     const SizedBox(height: 18),
                     _TotalCard(

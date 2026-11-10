@@ -309,6 +309,22 @@ class ReceiptParser {
     return t == 'x' || t == '*' || t == '@';
   }
 
+  /// Formats an integer as an Indonesian rupiah amount with thousand
+  /// separators, e.g. `33900` -> `33.900`.
+  static String _rupiah(int value) {
+    final bool negative = value < 0;
+    final String digits = (negative ? -value : value).toString();
+    final StringBuffer out = StringBuffer();
+    for (int i = 0; i < digits.length; i++) {
+      out.write(digits[i]);
+      final int remaining = digits.length - i - 1;
+      if (remaining > 0 && remaining % 3 == 0) {
+        out.write('.');
+      }
+    }
+    return (negative ? '-' : '') + out.toString();
+  }
+
   // ---------------------------------------------------------------------------
   // Entry point
   // ---------------------------------------------------------------------------
@@ -420,8 +436,10 @@ class ReceiptParser {
       final int gap = total + discounts - itemsTotal;
       if (gap.abs() > 1) {
         warnings.add(
-          'Total struk dan jumlah item berbeda '
-          '${gap.abs()} rupiah. Periksa harga item.',
+          'Jumlah item (Rp${_rupiah(itemsTotal)}) berbeda dari total struk '
+          '(Rp${_rupiah(total)}) sebesar Rp${_rupiah(gap.abs())}. Kemungkinan '
+          'ada item yang terlewat OCR atau diskon yang tidak terbaca. Periksa '
+          'dan tambahkan item yang hilang.',
         );
       }
     }
