@@ -38,6 +38,12 @@ SYMBOLS = ".&-/%+"
 CHARSET = DIGITS + UPPER + SYMBOLS
 CHAR_TO_IDX = {c: i for i, c in enumerate(CHARSET)}
 IDX_TO_CHAR = {i: c for c, i in CHAR_TO_IDX.items()}
+DIGIT_SET = set(DIGITS)
+
+# Template matching digit: skor margin minimal agar template dipakai
+# (mengganti prediksi SVM). Skor = (jarak digit ke-2 - jarak digit terbaik)
+# / jarak terbaik — makin tinggi makin yakin.
+DIGIT_TEMPLATE_MIN_SCORE = 0.5
 
 # ---------------------------------------------------------------------------
 # Ukuran kanvas karakter

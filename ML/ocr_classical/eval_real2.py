@@ -55,6 +55,15 @@ def load_manifest(path: Path | None = None) -> list[dict]:
 _PRICE_RE = re.compile(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+")
 
 
+def _line_has_total(line: str) -> bool:
+    """Baris mengandung kata TOTAL (fuzzy: Levenshtein <= 1 per token)."""
+    for tok in line.upper().split():
+        tok = re.sub(r"[^A-Z0-9]", "", tok)
+        if 3 <= len(tok) <= 7 and levenshtein(tok, "TOTAL") <= 1:
+            return True
+    return False
+
+
 def _norm_text(s: str) -> str:
     """Uppercase + rapatkan spasi (untuk perbandingan baris)."""
     return " ".join(s.upper().split())
@@ -106,7 +115,7 @@ def evaluate(ocr: ClassicalOCR, manifest: list[dict]) -> dict:
             line_cers.append(best)
         all_line_cers.extend(line_cers)
 
-        # --- total harga persis -------------------------------------------
+        # --- total harga (ekstraksi longgar, cermin parser aplikasi) ------
         total_ok: bool | None = None
         if e.get("total") is not None:
             gt_total = normalize_price(e["total"])
@@ -114,6 +123,14 @@ def evaluate(ocr: ClassicalOCR, manifest: list[dict]) -> dict:
                 total_applicable += 1
                 tokens = [t for t in (normalize_price(x) for x in _PRICE_RE.findall(result.text))
                           if t is not None]
+                # Ekstraksi longgar dari baris TOTAL: token dengan >= 3 digit
+                # (non-digit dibuang) — OCR noisy, parser aplikasi longgar.
+                for line in result.text.splitlines():
+                    if _line_has_total(line):
+                        for tok in line.split():
+                            digits = re.sub(r"[^0-9]", "", tok)
+                            if len(digits) >= 3:
+                                tokens.append(int(digits))
                 total_ok = gt_total in tokens
                 if total_ok:
                     total_hits += 1

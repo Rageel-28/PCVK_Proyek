@@ -27,6 +27,7 @@ import paper as PPR
 import preprocess as PP
 import rotate_rect as RR
 import segment as SG
+from digit_templates import load_templates, match_digit
 from lexicon import Lexicon
 from render_synthetic import normalize_char
 
@@ -92,8 +93,8 @@ class CharClassifier:
         self.charset = data.get("charset", C.CHARSET)
         self.threshold = float(data.get("confidence_threshold", C.CONFIDENCE_THRESHOLD))
 
-    def predict(self, hog_vector: np.ndarray) -> tuple[str, float, float]:
-        """Kembalikan (karakter, keyakinan, margin)."""
+    def predict_top2(self, hog_vector: np.ndarray) -> tuple[str, float, float, str]:
+        """Kembalikan (karakter, keyakinan, margin, karakter peringkat 2)."""
         scores = self.coef @ hog_vector + self.intercept
         order = np.argsort(scores)[::-1]
         best = int(order[0])
@@ -107,7 +108,14 @@ class CharClassifier:
         margin = float(scores[order[0]] - scores[order[1]]) if len(order) > 1 else float("inf")
         idx = self.classes[best]
         char = self.charset[idx] if idx < len(self.charset) else "?"
-        return char, confidence, margin
+        second_idx = self.classes[int(order[1])] if len(order) > 1 else -1
+        second = self.charset[second_idx] if 0 <= second_idx < len(self.charset) else ""
+        return char, confidence, margin, second
+
+    def predict(self, hog_vector: np.ndarray) -> tuple[str, float, float]:
+        """Kembalikan (karakter, keyakinan, margin)."""
+        char, conf, margin, _second = self.predict_top2(hog_vector)
+        return char, conf, margin
 
 
 # ---------------------------------------------------------------------------
@@ -129,6 +137,9 @@ class ClassicalOCR:
         self.use_paper_crop = use_paper_crop
         self.use_rotate_rect = use_rotate_rect
         self.classifier = CharClassifier(model_path)
+        # Template digit (opsional): SVM lemah pada digit foto asli; digit
+        # paling konsisten antar font sehingga template matching bekerja.
+        self.digit_templates = load_templates(C.MODEL_DIR / "digit_templates.npz")
         if use_lexicon:
             real_lex = C.MODEL_DIR / "ocr_lexicon_real.json"
             if real_lex.exists():
@@ -208,7 +219,16 @@ class ClassicalOCR:
         for bb in boxes:
             patch = normalize_char(gray, bb)
             vec = F.hog(patch)
-            char, conf, margin = self.classifier.predict(vec)
+            char, conf, margin, _second = self.classifier.predict_top2(vec)
+            # Template matching digit: SVM sering salah baca digit di foto
+            # asli (1->I/J, 2->D/Z, 0->U/O) — bahkan digit-nya tidak selalu
+            # masuk top-2 SVM. Template selalu dicoba; dipakai hanya bila
+            # template yakin (skor margin tinggi). Huruf sejati punya skor
+            # template rendah (p90 ~ 0.46) sehingga terlindungi.
+            if self.digit_templates is not None:
+                t_char, t_score = match_digit(vec, self.digit_templates)
+                if t_score >= C.DIGIT_TEMPLATE_MIN_SCORE:
+                    char = t_char
             preds.append(CharPrediction(char, conf, bb, margin))
 
         text = self._join_with_spaces(preds)
