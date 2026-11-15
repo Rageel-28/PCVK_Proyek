@@ -1,0 +1,3 @@
+# Kebutuhan tambahan HANYA untuk mengunduh dataset (bukan untuk pipeline).
+# Instal: pip install -r requirements_real_data.txt
+roboflow

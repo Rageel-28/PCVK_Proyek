@@ -17,6 +17,7 @@ PROJECT_DIR = ML_DIR.parent
 
 DATASET_CSV = ML_DIR / "Dataset_SmartReceipt_Sintetis.csv"
 COCO_DIR = ML_DIR / "OCR Struk Belanja.v2i.coco"
+REAL_DATA_DIR = ML_DIR / "dataset_struk_belanja"
 ASSET_DIR = PROJECT_DIR / "smart_receipt" / "assets"
 
 DATA_DIR = ROOT / "data"
