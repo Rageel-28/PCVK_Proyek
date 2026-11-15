@@ -57,6 +57,19 @@ SAUVOLA_WINDOW = 25
 SAUVOLA_K = 0.2
 SAUVOLA_R = 128.0
 
+# Pembersihan mask tinta: bintik noise dibuang bila lebih kecil dari
+# max(CHAR_MIN_INK, SPECKLE_AREA_RATIO * luas citra) — relatif agar sama
+# efektifnya di foto 640 px maupun 4000 px. Nilai dari grid search
+# tune_mask.py pada 20 foto evaluasi (2026-11-15).
+SPECKLE_AREA_RATIO = 0.00008
+# Opening morfologi setelah binarisasi (0 = off; k = kernel kxk).
+MASK_OPEN_KERNEL = 0
+# Blok adaptive mean (grid search tune_mask.py).
+ADAPTIVE_BLOCK = 21
+
+# Deskew: rentang pencarian sudut (derajat).
+DESKEW_MAX_ANGLE = 20.0
+
 # Upscale adaptif: teks kecil sulit disegmentasi, jadi citra diperbesar
 # sampai tinggi baris mendekati target. Ini menaikkan akurasi segmentasi
 # secara signifikan tanpa mengubah model klasifikasi.

@@ -13,6 +13,8 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
+import config as C
+
 
 def _rotate(ink: np.ndarray, angle: float, border: int = 0) -> np.ndarray:
     h, w = ink.shape
@@ -42,7 +44,7 @@ def _downscale(ink: np.ndarray, longest: int = 700) -> tuple[np.ndarray, float]:
 
 def estimate_skew(
     ink: np.ndarray,
-    max_angle: float = 10.0,
+    max_angle: float = C.DESKEW_MAX_ANGLE,
     coarse_step: float = 1.0,
     fine_step: float = 0.1,
 ) -> float:
@@ -100,7 +102,7 @@ def rotate_like(image: np.ndarray, angle: float, border: int = 255) -> np.ndarra
 
 def auto_deskew(
     ink: np.ndarray,
-    max_angle: float = 10.0,
+    max_angle: float = C.DESKEW_MAX_ANGLE,
     method: str = "profile",
 ) -> tuple[np.ndarray, float]:
     """Estimasi lalu koreksi. Kembalikan (citra, sudut terpakai)."""
@@ -116,7 +118,7 @@ def auto_deskew(
 def auto_deskew_pair(
     gray: np.ndarray,
     ink: np.ndarray,
-    max_angle: float = 10.0,
+    max_angle: float = C.DESKEW_MAX_ANGLE,
     method: str = "profile",
 ) -> tuple[np.ndarray, np.ndarray, float]:
     """Koreksi sekaligus pada grayscale dan mask tinta.

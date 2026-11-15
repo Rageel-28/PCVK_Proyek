@@ -85,7 +85,7 @@ def binarize(gray: np.ndarray, method: str = "sauvola") -> np.ndarray:
     if method == "otsu":
         return binarize_otsu(gray)
     if method in ("adaptive", "mean"):
-        return binarize_adaptive_mean(gray)
+        return binarize_adaptive_mean(gray, C.ADAPTIVE_BLOCK)
     if method == "sauvola":
         return binarize_sauvola(gray)
     raise ValueError(f"Metode binarisasi tidak dikenal: {method}")

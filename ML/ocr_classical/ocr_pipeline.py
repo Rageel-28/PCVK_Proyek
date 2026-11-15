@@ -138,7 +138,15 @@ class ClassicalOCR:
         gray = PP.to_gray(image)
         gray = PP.denoise(gray, 3)
         ink = PP.binarize(gray, self.method)
-        ink = PP.remove_small_components(ink, C.CHAR_MIN_INK)
+        # Min area relatif terhadap luas citra: bintik noise di foto besar
+        # jauh lebih besar (px) daripada di foto kecil.
+        min_area = max(C.CHAR_MIN_INK, int(C.SPECKLE_AREA_RATIO * gray.shape[0] * gray.shape[1]))
+        ink = PP.remove_small_components(ink, min_area)
+        if C.MASK_OPEN_KERNEL > 1:
+            k = C.MASK_OPEN_KERNEL
+            ink = cv2.morphologyEx(
+                ink, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))
+            )
         return gray, ink
 
     def _adaptive_scale(self, ink: np.ndarray) -> float:
