@@ -18,3 +18,6 @@ ML/ocr_classical/data/
 ML/ocr_classical/output/*.npy
 ML/ocr_classical/output/*.joblib
 ~$*
+
+# Workspace proses SDD (ledger, briefs, review packages)
+.superpowers/
