@@ -41,8 +41,12 @@ def load_font(name: str, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(path), size)
 
 
-def render_line(text: str, font: ImageFont.FreeTypeFont) -> tuple[Image.Image, list]:
+def render_line(
+    text: str, font: ImageFont.FreeTypeFont, fill: int = 0
+) -> tuple[Image.Image, list]:
     """Render satu baris dan kembalikan gambar + bbox tinta tiap karakter.
+
+    ``fill`` = kegelapan tinta (0 = hitam pekat, 160 = thermal pudar).
 
     Bbox diambil dari piksel tinta sebenarnya (tight bbox), bukan dari
     metrik font. Ini penting: saat inferensi, segmentasi menghasilkan
@@ -62,18 +66,21 @@ def render_line(text: str, font: ImageFont.FreeTypeFont) -> tuple[Image.Image, l
 
     img = Image.new("L", (total_w, total_h), 255)
     draw = ImageDraw.Draw(img)
+    # Ambang deteksi tinta: tengah antara kertas (255) dan tinta (fill),
+    # agar tinta pudar (fill tinggi) tetap terdeteksi.
+    ink_threshold = (255 + fill) / 2
 
     boxes: list[tuple[str, tuple[int, int, int, int]]] = []
     x = float(C.RENDER_MARGIN)
     for ch, w in zip(text, widths):
         if ch != " ":
-            draw.text((x, C.RENDER_MARGIN), ch, font=font, fill=0)
+            draw.text((x, C.RENDER_MARGIN), ch, font=font, fill=fill)
             # Tight bbox: cari piksel tinta di dalam sel karakter ini.
             cell_l = max(0, int(np.floor(x)))
             cell_r = min(total_w, int(np.ceil(x + w)) + 1)
             if cell_r > cell_l:
                 cell = np.asarray(img)[:, cell_l:cell_r]
-                ys, xs = np.nonzero(cell < 128)
+                ys, xs = np.nonzero(cell < ink_threshold)
                 if len(xs) > 0:
                     boxes.append(
                         (
@@ -251,6 +258,16 @@ def normalize_char(gray: np.ndarray, bbox: tuple[int, int, int, int]) -> np.ndar
 # ---------------------------------------------------------------------------
 # Build dataset
 # ---------------------------------------------------------------------------
+# Simbol langka di dataset (., /, %) diboost dengan baris harga/persen
+# sintetis — struk asli penuh dengan angka berpemisah ribuan dan persen,
+# dan train_char.py membuang kelas dengan < 5 sampel.
+EXTRA_SYMBOL_LINES = [
+    "26.000", "1.018.000", "12.200", "9.600", "2.600", "50.000",
+    "10%", "2,5%", "11,1%", "5%", "15%", "25%",
+    "PT.SUMBER", "V.2020.9.3", "22-01-2019", "01.336.238.9-054.000",
+]
+
+
 def build(
     max_lines: int,
     samples_per_line: int,
@@ -264,9 +281,12 @@ def build(
     texts = [str(t) for t in df["receipt_text"].dropna().unique()]
     rng.shuffle(texts)
     texts = texts[:max_lines]
+    # Boost simbol langka (., /, %).
+    for extra in EXTRA_SYMBOL_LINES:
+        texts.extend([extra] * 8)
 
     fonts = []
-    for name in C.FONTS:
+    for name in C.FONTS + C.FONTS_PROPORSIONAL:
         if not (C.FONT_DIR / name).exists():
             print(f"  ! font dilewati (tidak ada): {name}")
             continue
@@ -277,24 +297,32 @@ def build(
                 print(f"  ! font gagal dimuat {name} {size}: {e}")
     if not fonts:
         raise RuntimeError("Tidak ada font yang bisa dipakai.")
-    print(f"  font aktif: {len(fonts)} varian")
+    print(f"  font aktif: {len(fonts)} varian (monospace + proporsional)")
 
     X: list[np.ndarray] = []
     y: list[int] = []
     skipped = 0
 
     for li, text in enumerate(texts):
-        text = text.upper()
         for _ in range(samples_per_line):
             _, _, font = rng.choice(fonts)
-            img, boxes = render_line(text, font)
+            fill = rng.choice(C.TEXT_FILL_VALUES)
+            img, boxes = render_line(text, font, fill=fill)
             if not boxes:
                 continue
             # Tanpa rotasi: bbox harus tetap valid untuk pelabelan.
             degraded = degrade(img, rng, allow_rotate=False)
-            gray = np.asarray(degraded)
+            arr = np.asarray(degraded)
+            # Artefak JPEG (kompresi kamera HP).
+            ok, buf = cv2.imencode(
+                ".jpg", arr, [cv2.IMWRITE_JPEG_QUALITY, rng.choice(C.JPEG_QUALITIES)]
+            )
+            gray = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
             for ch, bb in boxes:
-                if ch not in C.CHAR_TO_IDX:
+                # Case-invariance: 'a' dan 'A' dilabeli kelas yang sama,
+                # supaya model tidak peduli case (struk asli campur case).
+                label = ch.upper()
+                if label not in C.CHAR_TO_IDX:
                     skipped += 1
                     continue
                 patch = crop_and_normalize(gray, bb, rng)
@@ -302,7 +330,7 @@ def build(
                     skipped += 1
                     continue
                 X.append(patch)
-                y.append(C.CHAR_TO_IDX[ch])
+                y.append(C.CHAR_TO_IDX[label])
 
         if (li + 1) % 200 == 0:
             print(f"    {li + 1}/{len(texts)} baris, {len(X)} sampel karakter")

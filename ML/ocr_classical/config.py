@@ -140,21 +140,43 @@ FONTS_UNIX = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
 ]
 
+# Font proporsional: struk asli banyak memakai font non-monospace
+# (kafe, toko, GoFood). Campuran monospace + proporsional membuat model
+# tidak bergantung pada satu keluarga font.
+FONTS_PROP_MACOS = [
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/System/Library/Fonts/Supplemental/Tahoma.ttf",
+    "/System/Library/Fonts/Supplemental/Verdana.ttf",
+]
+FONTS_PROP_WINDOWS = ["arial.ttf", "tahoma.ttf", "verdanab.ttf"]
+FONTS_PROP_UNIX = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+]
 
-def _detect_fonts() -> tuple[Path, list[str]]:
-    """Pilih direktori font dan daftar nama berkas sesuai OS."""
+
+def _detect_fonts() -> tuple[Path, list[str], list[str]]:
+    """Pilih direktori font dan daftar nama berkas (monospace + proporsional)."""
     import sys
 
     if sys.platform == "win32":
-        return Path(r"C:\Windows\Fonts"), FONTS
+        return Path(r"C:\Windows\Fonts"), FONTS, FONTS_PROP_WINDOWS
     if sys.platform == "darwin":
         # Penunjuk absolut; FONT_DIR sengaja diarahkan ke root agar
         # "FONT_DIR / name" tetap menghasilkan path absolut yang benar.
-        return Path("/"), [p.lstrip("/") for p in FONTS_MACOS]
-    return Path("/"), [p.lstrip("/") for p in FONTS_UNIX]
+        return Path("/"), [p.lstrip("/") for p in FONTS_MACOS], \
+            [p.lstrip("/") for p in FONTS_PROP_MACOS]
+    return Path("/"), [p.lstrip("/") for p in FONTS_UNIX], \
+        [p.lstrip("/") for p in FONTS_PROP_UNIX]
 
 
-FONT_DIR, FONTS = _detect_fonts()
+FONT_DIR, FONTS, FONTS_PROPORSIONAL = _detect_fonts()
+
+# Warna tinta (0 = hitam pekat ... 160 = thermal pudar). Struk asli sering
+# punya tinta abu-abu, bukan hitam.
+TEXT_FILL_VALUES = [0, 20, 40, 60, 80, 100, 120, 140, 160]
+# Kualitas JPEG (artefak kompresi kamera HP).
+JPEG_QUALITIES = [40, 50, 60, 70, 80]
 
 RENDER_SIZES = [22, 26, 30, 34]
 RENDER_SCALE = 2          # render 2x lalu turunkan -> anti-aliasing mirip thermal
