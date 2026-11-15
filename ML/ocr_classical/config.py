@@ -70,6 +70,14 @@ ADAPTIVE_BLOCK = 21
 # Deskew: rentang pencarian sudut (derajat).
 DESKEW_MAX_ANGLE = 20.0
 
+# Self-training: ambang penerimaan pseudo-label dari foto asli.
+SELFTRAIN_MIN_CONF = 0.75   # confidence minimal karakter
+SELFTRAIN_MIN_MARGIN = 0.3  # margin skor top-1 vs top-2 minimal
+# Cap per kelas: model lemah cenderung overconfident pada kelas mudah
+# (mis. '-'), jadi tiap kelas hanya menyumbang patch teratas (skor
+# conf+margin) agar data gabungan tidak didominasi satu kelas.
+SELFTRAIN_MAX_PER_CLASS = 300
+
 # Upscale adaptif: teks kecil sulit disegmentasi, jadi citra diperbesar
 # sampai tinggi baris mendekati target. Ini menaikkan akurasi segmentasi
 # secara signifikan tanpa mengubah model klasifikasi.

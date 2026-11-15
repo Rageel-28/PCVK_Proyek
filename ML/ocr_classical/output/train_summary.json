@@ -1,7 +1,7 @@
 {
-  "val_accuracy": 0.9550438596491229,
-  "n_train": 60188,
-  "n_val": 8208,
+  "val_accuracy": 0.9516166822867854,
+  "n_train": 62593,
+  "n_val": 8536,
   "n_features": 324,
   "n_classes": 41,
   "C": 1.0
