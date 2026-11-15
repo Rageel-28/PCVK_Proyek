@@ -129,7 +129,14 @@ class ClassicalOCR:
         self.use_paper_crop = use_paper_crop
         self.use_rotate_rect = use_rotate_rect
         self.classifier = CharClassifier(model_path)
-        self.lexicon = Lexicon.from_dataset() if use_lexicon else None
+        if use_lexicon:
+            real_lex = C.MODEL_DIR / "ocr_lexicon_real.json"
+            if real_lex.exists():
+                self.lexicon = Lexicon.from_file(real_lex)
+            else:
+                self.lexicon = Lexicon.from_dataset()
+        else:
+            self.lexicon = None
         if self.lexicon:
             print(f"  leksikon: {len(self.lexicon.words)} kata")
 

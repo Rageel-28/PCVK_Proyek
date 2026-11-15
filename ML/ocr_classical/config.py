@@ -70,6 +70,12 @@ ADAPTIVE_BLOCK = 21
 # Deskew: rentang pencarian sudut (derajat).
 DESKEW_MAX_ANGLE = 20.0
 
+# Koreksi leksikon: jarak edit maksimal dan margin minimal antar kandidat.
+# Koreksi hanya diterapkan bila kandidat terbaik JAUH lebih dekat dari
+# kandidat kedua (margin >= LEXICON_MARGIN) — anti "memperbaiki jadi salah".
+LEXICON_MAX_DIST = 2
+LEXICON_MARGIN = 1
+
 # Self-training: ambang penerimaan pseudo-label dari foto asli.
 SELFTRAIN_MIN_CONF = 0.75   # confidence minimal karakter
 SELFTRAIN_MIN_MARGIN = 0.3  # margin skor top-1 vs top-2 minimal

@@ -84,6 +84,15 @@ class Lexicon:
             bucket.sort()
 
     @classmethod
+    def from_file(cls, path) -> "Lexicon":
+        """Muat leksikon dari JSON skema {"words": [...]}."""
+        import json
+        from pathlib import Path
+
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return cls(set(data.get("words", [])))
+
+    @classmethod
     def from_dataset(cls) -> "Lexicon":
         lex = cls()
         words: set[str] = set(EXTRA_WORDS)
@@ -123,12 +132,19 @@ class Lexicon:
         return out
 
     def correct(self, word: str, max_dist: int | None = None) -> tuple[str, int, bool]:
-        """Kembalikan (kata terbaik, jarak, apakah dikoreksi)."""
+        """Kembalikan (kata terbaik, jarak, apakah dikoreksi).
+
+        Gating margin: koreksi hanya diterapkan bila
+          best_d <= LEXICON_MAX_DIST dan
+          (second_best_d - best_d) >= LEXICON_MARGIN.
+        Bila hanya ada satu kandidat dalam batas, kondisi margin dianggap
+        terpenuhi. Ini mencegah koreksi ambigu ("memperbaiki jadi salah").
+        """
         w = _clean(word)
         if len(w) < 2:
             return word, 0, False
 
-        limit = max_dist if max_dist is not None else max(1, min(3, len(w) // 3))
+        limit = max_dist if max_dist is not None else C.LEXICON_MAX_DIST
 
         # Kata yang sudah ada di kamus tidak perlu diubah.
         if w in self.words:
@@ -136,18 +152,23 @@ class Lexicon:
 
         best = w
         best_d = limit + 1
+        second_d = limit + 1
         for cand in self.candidates(w, limit):
             if cand == w:
                 continue
             d = levenshtein(w, cand, limit)
             if d < best_d:
+                second_d = best_d
                 best, best_d = cand, d
-                if d == 1:
-                    break
+            elif d < second_d:
+                second_d = d
 
-        if best_d <= limit:
-            return best, best_d, True
-        return word, 0, False
+        if best_d > limit:
+            return word, 0, False
+        # Kandidat kedua juga dalam batas dan terlalu dekat -> ambigu.
+        if second_d <= limit and (second_d - best_d) < C.LEXICON_MARGIN:
+            return word, 0, False
+        return best, best_d, True
 
     def correct_text(self, text: str, max_dist: int | None = None) -> tuple[str, int]:
         """Koreksi per kata. Kembalikan (teks, jumlah kata terkoreksi)."""
