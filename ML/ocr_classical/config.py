@@ -67,6 +67,13 @@ MAX_UPSCALE = 3.0
 PAPER_MIN_ASPECT = 0.8      # tinggi/lebar minimal
 PAPER_MAX_ASPECT = 6.0      # tinggi/lebar maksimal (struk panjang)
 
+# Koreksi rotasi struk (keputusan orientasi berbasis struktur teks)
+ROTATE_DECIDE_SMALL = 512     # ukuran keputusan utk input <= 1024 px (px)
+ROTATE_DECIDE_LARGE = 1024    # ukuran keputusan utk input > 1024 px (px)
+ROTATE_MIN_HEIGHT = 4         # tinggi komponen minimal (buang dash, px)
+ROTATE_SCORE_FRAC = 0.40      # fraksi maksimum profil untuk menghitung run
+ROTATE_MARGIN = 3.0           # margin gate: putar 90° hanya bila skor > 3x
+
 # ---------------------------------------------------------------------------
 # Segmentasi
 # ---------------------------------------------------------------------------

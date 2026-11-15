@@ -25,6 +25,7 @@ import deskew as DK
 import features as F
 import paper as PPR
 import preprocess as PP
+import rotate_rect as RR
 import segment as SG
 from lexicon import Lexicon
 from render_synthetic import normalize_char
@@ -119,12 +120,14 @@ class ClassicalOCR:
         use_deskew: bool = True,
         use_lexicon: bool = True,
         use_paper_crop: bool = True,
+        use_rotate_rect: bool = True,
         model_path: Path | None = None,
     ) -> None:
         self.method = method
         self.use_deskew = use_deskew
         self.use_lexicon = use_lexicon
         self.use_paper_crop = use_paper_crop
+        self.use_rotate_rect = use_rotate_rect
         self.classifier = CharClassifier(model_path)
         self.lexicon = Lexicon.from_dataset() if use_lexicon else None
         if self.lexicon:
@@ -154,6 +157,13 @@ class ClassicalOCR:
 
     def binarize(self, image: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
         gray = PP.to_gray(image)
+
+        # Struk kadang miring 90° (foto tangan); putar dulu menjadi tegak
+        # agar segmentasi baris horizontal bekerja.
+        if self.use_rotate_rect:
+            angle = RR.estimate_upright_angle(gray)
+            if angle != 0.0:
+                gray = RR.rotate_to_upright(gray, angle)
 
         # Foto struk sering berlatar gelap; potong dulu area kertasnya.
         if self.use_paper_crop:
