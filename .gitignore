@@ -11,22 +11,16 @@ __pycache__/
 # ML/OCR Struk Belanja.v2i.coco/ yang sudah ikut di-commit.
 ML/OCR Struk Belanja.v2i.coco.zip
 
-# --- ML/ocr_classical ---
-# Data latih dihasilkan ulang lewat render_synthetic.py (26 MB, deterministik).
-ML/ocr_classical/data/
-# Artefak debug; hasil evaluasi penting tetap disimpan.
-ML/ocr_classical/output/*.npy
-ML/ocr_classical/output/*.joblib
+# --- ML/ocr_classical_legacy ---
+# Hanya laporan/grafik pipeline lama (branch main) yang disimpan.
+ML/ocr_classical_legacy/output/*.npy
+ML/ocr_classical_legacy/output/*.joblib
+
+# --- ML/ocr ---
+# Dataset karakter dihasilkan ulang lewat render_dataset.py (~60 MB).
+ML/ocr/data/
+# Artefak training dan visualisasi; semuanya dapat dibangkitkan ulang.
+ML/ocr/output/*
+!ML/ocr/output/.gitkeep
+
 ~$*
-
-# Arsip ZIP dataset struk **wajib** disimpan: ZIP inilah yang memuat
-# anotasi COCO (`_annotations.coco.json`). Folder `ML/Dataset Citra/`
-# hanya berisi piksel JPG tanpa anotasi, jadi tanpa ZIP ini
-# `real_data.py` dan `evaluate_real.py` tidak bisa jalan.
-# (Arsip COCO lama tetap diabaikan karena folder ekstraknya sudah
-# menyertakan anotasi.)
-ML/OCR Struk Belanja.v2i.coco.zip
-
-# Arsip duplikat: isinya sama dengan isi repo, bukan sumber data.
-pbl_colab.zip
-

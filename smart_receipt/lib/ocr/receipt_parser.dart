@@ -165,7 +165,7 @@ class ReceiptParser {
 
   /// Words that mark a line as a total/summary rather than a purchased item.
   static final RegExp _totalWords = RegExp(
-    r'\b(grand\s*total|total\s*bayar|[t7][o0g.]t[a4][l1i]|jumlah|sub\s*total|subtotal|'
+    r'\b(grand\s*total|total\s*bayar|total|jumlah|sub\s*total|subtotal|'
     r'tagihan|amount\s*due)\b',
     caseSensitive: false,
   );
@@ -183,20 +183,14 @@ class ReceiptParser {
   );
 
   static final RegExp _discountWords = RegExp(
-    r'\b(diskon|discount|disc|potongan|voucher|hemat)\b',
+    r'\b(diskon|disc|discount|potongan|voucher|hemat)\b',
     caseSensitive: false,
   );
 
   /// Savings summaries that restate a discount already counted above, e.g.
   /// `ANDA HEMAT : 1,300`. Counting them would double the discount.
   static final RegExp _savingsSummary = RegExp(
-    r'(anda|total)\s*h[ea][mv][a4]?t|andahe[mv][a4]?t|harga\s*[ji1l][uv][a4][l1i]',
-    caseSensitive: false,
-  );
-
-  /// Lines that indicate pure non-monetary point/coupon counts.
-  static final RegExp _pointOrCouponWords = RegExp(
-    r'\b(kupon|poin|point)\b',
+    r'(anda|total)\s*hemat|harga\s*jual',
     caseSensitive: false,
   );
 
@@ -216,11 +210,10 @@ class ReceiptParser {
   /// Lines that carry receipt metadata rather than a purchased product.
   static final RegExp _noiseWords = RegExp(
     r'\b(kembali|kembalian|change|tunai|cash|debit|kredit|qris|gopay|go-?pay|'
-    r'ovo|dana|shopeepay|linkaja|ppn|pajak|tax|diskon|discount|disc|potongan|hemat|'
-    r'voucher|poin|point|saldo|sisa|bayar|pembayaran|[t7][o0g.]t[a4][l1i]|subtotal|'
+    r'ovo|dana|shopeepay|linkaja|ppn|pajak|tax|dpp|diskon|discount|potongan|hemat|'
+    r'voucher|poin|point|saldo|sisa|bayar|pembayaran|total|subtotal|'
     r'sub\s*total|jumlah|tagihan|grand\s*total|terima\s*kasih|terimakasih|'
-    r'npwp|harga\s*[ji1l][uv][a4][l1i]|anda\s*h[ea][mv][a4]?t|andahe[mv][a4]?t|dpp|alfacare|kritik|saran|member|ponta|'
-    r'selamat|bertambah|klikindomaret|ongkir|cust|care|alfagift|expired|'
+    r'npwp|harga\s*jual|anda\s*hemat|'
     r'kasir|npk|struk|nota|invoice|kwitansi|tanggal|jam|waktu|telp|tel|'
     r'fax|phone|jl\.?|jalan|persero|layanan|konsumen|call|sms|email|www)\b',
     caseSensitive: false,
@@ -228,6 +221,19 @@ class ReceiptParser {
 
   /// Bare numbers / phone numbers that should never be a store name.
   static final RegExp _nonStoreLine = RegExp(r'^[\d\s\-+().,:]+$');
+
+  /// Kata penanda baris alamat toko, mis. `JL. PEMUDA. KEL.KEBUMEN. KEC.`.
+  static final RegExp _addressWords = RegExp(
+    r'\b(jl|jln|jalan|kel|kec|kab|kota|kabupaten|kecamatan|kelurahan|'
+    r'rt|rw|npwp|telp|tel|hp|phone|fax|kode\s*pos)\b',
+    caseSensitive: false,
+  );
+
+  /// Nomor telepon Indonesia yang diawali nol, mis. `0287386631`.
+  static final RegExp _phoneNumber = RegExp(r'(?<!\d)0\d{8,}(?!\d)');
+
+  /// Kode pos lima digit di ujung baris, mis. `KEBUMEN. 54330`.
+  static final RegExp _postalCode = RegExp(r'(?<!\d)\d{5}(?!\d)\s*$');
 
   /// Merchant names printed as text somewhere on the receipt. The logo is an
   /// image, so OCR reads it as noise; the name almost always appears in a
@@ -301,50 +307,59 @@ class ReceiptParser {
       t = t.substring(0, t.length - 1).trim();
     }
 
-    if (!_amountShape.hasMatch(t)) {
-      return null;
+    int? value;
+    if (_amountShape.hasMatch(t)) {
+      value = int.tryParse(t.replaceAll(RegExp(r'[^0-9]'), ''));
+    } else {
+      value = _recoverMangledAmount(t);
     }
-    final int? value = int.tryParse(t.replaceAll(RegExp(r'[^0-9]'), ''));
     if (value == null) {
       return null;
     }
     return negative ? -value : value;
   }
 
+  /// Recovers an amount whose thousands separator and/or zeros were misread by
+  /// OCR, e.g. `8.700` -> `8O700`, `3.500` -> `3M5OO`, `60.631` -> `6OO631`.
+  ///
+  /// Indonesian receipts always print exactly three digits after the thousands
+  /// separator, so the separator sits three characters from the right. We drop
+  /// that character, map the remaining `O`/`o` back to `0`, and read the result
+  /// as a plain integer. Returns `null` when the token is not a mangled amount
+  /// (so clean numbers and phone numbers are left to the normal path).
+  int? _recoverMangledAmount(String t) {
+    if (t.length < 4 || t.length > 7) {
+      return null;
+    }
+    // A token that is already all digits is a clean number, handled by
+    // [_amountShape]; only attempt recovery when a non-digit is present.
+    if (RegExp(r'^\d+$').hasMatch(t)) {
+      return null;
+    }
+
+    final int dotPos = t.length - 4;
+    final String separator = t[dotPos];
+    // The separator must be a character OCR plausibly produces for a dot.
+    if (!RegExp(r'[OoMm+.,]').hasMatch(separator)) {
+      return null;
+    }
+
+    final String intPart = t.substring(0, dotPos);
+    final String fracPart = t.substring(t.length - 3);
+    final String normInt = intPart.replaceAll(RegExp(r'[Oo]'), '0');
+    final String normFrac = fracPart.replaceAll(RegExp(r'[Oo]'), '0');
+    if (intPart.isEmpty || !RegExp(r'^\d+$').hasMatch(normInt)) {
+      return null;
+    }
+    if (!RegExp(r'^\d+$').hasMatch(normFrac)) {
+      return null;
+    }
+    return int.tryParse('$normInt$normFrac');
+  }
+
   static bool _isMultiplier(String token) {
     final String t = token.toLowerCase();
     return t == 'x' || t == '*' || t == '@';
-  }
-
-  static final RegExp _gluedQtyToken =
-      RegExp(r'^(\d{1,2}|[1lIL|])[xX*]$');
-  static final RegExp _leadingOcrQtyToken =
-      RegExp(r'^[LlTtIi|1][xX8*]$');
-  static final RegExp _garbledThousandsToken =
-      RegExp(r'^[A-Za-z0-9][.,][0OQDGoqd]{3}[,;:]?$');
-
-  /// Extracts a quantity from glued tokens such as `1x`, `2x`, or OCR-misread
-  /// `IX` / `lx` (or leading `LX`/`L8`/`T8` when [allowLeadingL] is true),
-  /// returning `null` if [token] is not a glued qty multiplier.
-  static int? _parseGluedMultiplier(
-    String token, {
-    bool allowLeadingL = false,
-  }) {
-    final String t = token.trim();
-    if (_gluedQtyToken.hasMatch(t)) {
-      final String prefix = t.substring(0, t.length - 1);
-      if ('1lI|'.contains(prefix) || (allowLeadingL && prefix == 'L')) {
-        return 1;
-      }
-      if (prefix == 'L') {
-        return null;
-      }
-      return int.tryParse(prefix);
-    }
-    if (allowLeadingL && _leadingOcrQtyToken.hasMatch(t)) {
-      return 1;
-    }
-    return null;
   }
 
   // ---------------------------------------------------------------------------
@@ -356,17 +371,16 @@ class ReceiptParser {
     // trustworthy on its own: geometry can be wrong if ML Kit returns useless
     // boxes, and text order is wrong for any real receipt. The score rewards a
     // printed total that matches the items, then item count.
-    final List<OcrLine> cleanLines = _stripBorderMarginNoise(raw.lines);
     final List<ParsedReceipt> candidates = <ParsedReceipt>[];
 
-    final List<_Row>? geometry = _rowsFromGeometry(cleanLines);
+    final List<_Row>? geometry = _rowsFromGeometry(raw.lines);
     if (geometry != null) {
       candidates.add(
         _parseRows(_mergeStackedCells(geometry), raw, 'geometri'),
       );
     }
 
-    final List<_Row>? nearest = _rowsFromNearestName(cleanLines);
+    final List<_Row>? nearest = _rowsFromNearestName(raw.lines);
     if (nearest != null) {
       candidates.add(
         _parseRows(_mergeStackedCells(nearest), raw, 'kolom'),
@@ -374,7 +388,7 @@ class ReceiptParser {
     }
 
     candidates.add(
-      _parseRows(_mergeStackedCells(_rowsFromText(cleanLines)), raw, 'teks'),
+      _parseRows(_mergeStackedCells(_rowsFromText(raw.lines)), raw, 'teks'),
     );
 
     candidates.sort((ParsedReceipt a, ParsedReceipt b) {
@@ -409,6 +423,87 @@ class ReceiptParser {
     return score;
   }
 
+  /// Buang word group artifak di tepi citra: kotak sangat tipis (lebar <= 3 px)
+  /// yang terletak di 10% tepi kiri/kanan. Foto struk sering punya garis tepi
+  /// kertas / bayangan yang terbaca sebagai karakter tunggal ("1", "I", dst) di
+  /// ujung kiri/kanan. Ini menambah noise dan merusak rekonstruksi baris.
+  OcrRawResult _filterStrayLines(OcrRawResult raw) {
+    if (raw.lines.isEmpty) {
+      return raw;
+    }
+    double minLeft = double.infinity;
+    double maxRight = 0;
+    for (final OcrLine l in raw.lines) {
+      if (l.left < minLeft) minLeft = l.left;
+      if (l.right > maxRight) maxRight = l.right;
+    }
+    final double span = maxRight - minLeft;
+    if (span <= 0) {
+      return raw;
+    }
+    final double leftEdge = minLeft + span * 0.05;
+    final double rightEdge = maxRight - span * 0.05;
+
+    final List<OcrLine> kept = <OcrLine>[];
+    for (final OcrLine l in raw.lines) {
+      final double width = l.right - l.left;
+      final bool atEdge = l.left < leftEdge || l.right > rightEdge;
+      // Buang hanya bila tipis DAN di tepi (artifak). Karakter tipis di tengah
+      // (mis. "1", "I", "l") tetap dipertahankan.
+      if (width <= 3 && atEdge) {
+        continue;
+      }
+      kept.add(l);
+    }
+    if (kept.length == raw.lines.length) {
+      return raw;
+    }
+    return OcrRawResult(
+      lines: kept,
+      fullText: kept.map((OcrLine l) => l.text).join('\n'),
+    );
+  }
+
+  /// Buang word group artifak di tepi citra: kotak sangat tipis (lebar <= 2 px)
+  /// yang terletak di 8% tepi kiri/kanan. Foto struk sering punya garis tepi
+  /// kertas / bayangan yang terbaca sebagai karakter tunggal ("1", "I") di ujung
+  /// kiri/kanan. Ambang ketat (lebar <= 2 DAN di tepi) agar karakter tipis asli
+  /// di tengah baris tidak ikut terbuang.
+  OcrRawResult _filterEdgeArtifacts(OcrRawResult raw) {
+    if (raw.lines.isEmpty) {
+      return raw;
+    }
+    double minLeft = double.infinity;
+    double maxRight = 0;
+    for (final OcrLine l in raw.lines) {
+      if (l.left < minLeft) minLeft = l.left;
+      if (l.right > maxRight) maxRight = l.right;
+    }
+    final double span = maxRight - minLeft;
+    if (span <= 0) {
+      return raw;
+    }
+    final double leftEdge = minLeft + span * 0.08;
+    final double rightEdge = maxRight - span * 0.08;
+
+    final List<OcrLine> kept = <OcrLine>[];
+    for (final OcrLine l in raw.lines) {
+      final double width = l.right - l.left;
+      final bool atEdge = l.left < leftEdge || l.right > rightEdge;
+      if (width <= 2 && atEdge) {
+        continue;
+      }
+      kept.add(l);
+    }
+    if (kept.length == raw.lines.length) {
+      return raw;
+    }
+    return OcrRawResult(
+      lines: kept,
+      fullText: kept.map((OcrLine l) => l.text).join('\n'),
+    );
+  }
+
   ParsedReceipt _parseRows(List<_Row> rows, OcrRawResult raw, String source) {
     final String store = _extractStore(rows);
     final DateTime? date = _extractDate(raw.fullText);
@@ -417,8 +512,25 @@ class ReceiptParser {
     final int discounts = _extractDiscounts(rows);
 
     final List<_ItemDraft> drafts = <_ItemDraft>[];
-    for (int i = 0; i < rows.length; i++) {
-      final _ItemDraft? draft = _readItem(rows[i], isLowerHalf: i >= rows.length ~/ 2);
+    // Baris alamat toko sering berlanjut ke baris berikutnya yang hanya berisi
+    // nama kota + kode pos (`KEBUMEN. 54330`). Tanpa konteks baris sebelumnya,
+    // kode pos itu terbaca sebagai harga.
+    bool previousWasAddress = false;
+    for (final _Row row in rows) {
+      // Item selalu muncul SEBELUM baris ringkasan (TOTAL, DPP, PPN,
+      // pembayaran). Begitu baris ringkasan pertama muncul, baris berikutnya
+      // bukan item lagi — berhenti. Ini mencegah baris DPP/PPN/TUNAI/KEMBALI
+      // yang labelnya rusak OCR ikut terdeteksi sebagai item.
+      if (_isSummaryRow(row.text)) {
+        break;
+      }
+      final bool isAddress = _isAddressLine(row.text) ||
+          (previousWasAddress && _isPostalContinuation(row.text));
+      previousWasAddress = isAddress;
+      if (isAddress) {
+        continue;
+      }
+      final _ItemDraft? draft = _readItem(row);
       if (draft != null) {
         drafts.add(draft);
       }
@@ -548,68 +660,6 @@ class ReceiptParser {
     ];
   }
 
-  /// Drops repeating vertical border artifacts (e.g., thin dark edges along the
-  /// left/right margin misread as `L`/`I`/`O`/`.` across multiple rows).
-  List<OcrLine> _stripBorderMarginNoise(List<OcrLine> lines) {
-    if (lines.length < 8) return lines;
-
-    double maxRight = 0;
-    final List<double> heights = <double>[];
-    for (final OcrLine l in lines) {
-      if (l.right > maxRight) maxRight = l.right;
-      final double h = (l.bottom - l.top).abs();
-      if (h > 0) heights.add(h);
-    }
-    if (maxRight < 100 || heights.isEmpty) return lines;
-    heights.sort();
-    final double medianH = heights[heights.length ~/ 2];
-    final double rowTol = math.max(medianH * 0.6, 1.0);
-    final RegExp marginGlyphRe = RegExp(r'^[lLIi|\-_.,:OD]+$');
-
-    bool isCandidate(OcrLine l) {
-      final String t = l.text.trim();
-      if (t.isEmpty || t.length > 2) return false;
-      if (!marginGlyphRe.hasMatch(t)) return false;
-      return (l.right - l.left).abs() <= maxRight * 0.035;
-    }
-
-    final List<int> leftIdx = <int>[];
-    final List<int> rightIdx = <int>[];
-    for (int i = 0; i < lines.length; i++) {
-      final OcrLine l = lines[i];
-      if (!isCandidate(l)) continue;
-      final bool nearLeft = l.left <= maxRight * 0.035;
-      final bool nearRight = l.right >= maxRight * 0.965;
-      if (!nearLeft && !nearRight) continue;
-
-      bool hasPeerRight = false;
-      bool hasPeerLeft = false;
-      for (int j = 0; j < lines.length; j++) {
-        if (i == j) continue;
-        final OcrLine o = lines[j];
-        if ((o.centerY - l.centerY).abs() > rowTol) continue;
-        if (isCandidate(o) &&
-            (o.left <= maxRight * 0.035 || o.right >= maxRight * 0.965)) {
-          continue;
-        }
-        if (o.left > l.right) hasPeerRight = true;
-        if (o.right < l.left) hasPeerLeft = true;
-      }
-      if (nearLeft && hasPeerRight) leftIdx.add(i);
-      if (nearRight && hasPeerLeft) rightIdx.add(i);
-    }
-
-    final Set<int> drop = <int>{};
-    if (leftIdx.length >= 3) drop.addAll(leftIdx);
-    if (rightIdx.length >= 3) drop.addAll(rightIdx);
-    if (drop.isEmpty) return lines;
-
-    return <OcrLine>[
-      for (int i = 0; i < lines.length; i++)
-        if (!drop.contains(i)) lines[i],
-    ];
-  }
-
   /// Pairs each numeric cell with the text line it belongs to using vertical
   /// proximity, without assuming the two columns have the same number of lines.
   ///
@@ -651,57 +701,12 @@ class ReceiptParser {
       return null;
     }
 
-    // Word-level engines (e.g. ClassicalOcrEngine) emit one OcrLine per word,
-    // so non-numeric words on the same horizontal row must be merged into a
-    // single row anchor before numeric cells are attached.
-    final List<double> heights = <double>[
-      for (final OcrLine l in lines)
-        if ((l.bottom - l.top).abs() > 0) (l.bottom - l.top).abs(),
-    ]..sort();
-    final double medianHeight =
-        heights.isEmpty ? 16.0 : heights[heights.length ~/ 2];
-    final double rowTol = math.max(medianHeight * 0.55, 1.0);
-
-    final List<OcrLine> sortedAnchors = List<OcrLine>.of(anchors)
-      ..sort((OcrLine a, OcrLine b) {
-        final int byY = a.centerY.compareTo(b.centerY);
-        return byY != 0 ? byY : a.left.compareTo(b.left);
-      });
-    final List<List<OcrLine>> anchorClusters = <List<OcrLine>>[];
-    for (final OcrLine a in sortedAnchors) {
-      if (anchorClusters.isNotEmpty) {
-        final List<OcrLine> cur = anchorClusters.last;
-        final double meanY = cur
-                .map((OcrLine l) => l.centerY)
-                .reduce((double x, double y) => x + y) /
-            cur.length;
-        if ((a.centerY - meanY).abs() <= rowTol) {
-          cur.add(a);
-          continue;
-        }
-      }
-      anchorClusters.add(<OcrLine>[a]);
-    }
-    final List<OcrLine> mergedAnchors = <OcrLine>[
-      for (final List<OcrLine> grp in anchorClusters)
-        (() {
-          grp.sort((OcrLine a, OcrLine b) => a.left.compareTo(b.left));
-          return OcrLine(
-            text: grp.map((OcrLine g) => g.text).join(' '),
-            left: grp.map((OcrLine g) => g.left).reduce(math.min),
-            top: grp.map((OcrLine g) => g.top).reduce(math.min),
-            right: grp.map((OcrLine g) => g.right).reduce(math.max),
-            bottom: grp.map((OcrLine g) => g.bottom).reduce(math.max),
-          );
-        })(),
-    ];
-
     final Map<OcrLine, List<OcrLine>> attached =
         <OcrLine, List<OcrLine>>{};
     for (final OcrLine number in numbers) {
       OcrLine? best;
       double bestDistance = double.infinity;
-      for (final OcrLine anchor in mergedAnchors) {
+      for (final OcrLine anchor in anchors) {
         if (number.left <= anchor.left + 1) {
           continue;
         }
@@ -717,7 +722,7 @@ class ReceiptParser {
     }
 
     return <_Row>[
-      for (final OcrLine anchor in mergedAnchors)
+      for (final OcrLine anchor in anchors)
         _Row(<_Cell>[
           _Cell(text: anchor.text, left: anchor.left, right: anchor.right),
           for (final OcrLine number in (attached[anchor] ?? <OcrLine>[])
@@ -753,6 +758,27 @@ class ReceiptParser {
   /// 4 4500          <- qty + unit
   /// 18,000          <- line total    (numbers below the name)
   /// ```
+  /// True when every non-multiplier token on the row is an amount (clean or
+  /// OCR-mangled), e.g. `4 X 8O700 34O8OO`. Used to decide which rows are pure
+  /// number rows that belong to a product name printed on another row.
+  bool _isNumbersOnlyRow(String text) {
+    final List<String> tokens = text
+        .split(RegExp(r'\s+'))
+        .where((String t) => t.isNotEmpty)
+        .toList();
+    bool hasAmount = false;
+    for (final String token in tokens) {
+      if (_isMultiplier(token)) {
+        continue;
+      }
+      if (amountValue(token) == null) {
+        return false;
+      }
+      hasAmount = true;
+    }
+    return hasAmount;
+  }
+
   List<_Row> _mergeStackedCells(List<_Row> rows) {
     final int n = rows.length;
     final List<bool> isName = List<bool>.filled(n, false);
@@ -760,16 +786,12 @@ class ReceiptParser {
 
     for (int i = 0; i < n; i++) {
       final _RowParts parts = _splitRow(rows[i]);
-      // `2 x 3.500` or `IX 2.000 2.000` (`1x`) is a numbers-only row even
-      // though it contains multiplier letters.
-      isNumbers[i] = parts.numbers.isNotEmpty &&
-          ((parts.name.isEmpty &&
-                  (parts.hasMultiplier || parts.hasGarbledCopy)) ||
-              !_hasLetters(rows[i].text.replaceAll(RegExp(r'[xX*@]'), '')));
+      // `2 x 3.500` is a numbers-only row even though it contains the letter
+      // `x`; a mangled amount like `8O700` also counts as a number.
+      isNumbers[i] = _isNumbersOnlyRow(rows[i].text);
       isName[i] = parts.numbers.isEmpty &&
           _hasLetters(rows[i].text) &&
           !_noiseWords.hasMatch(rows[i].text) &&
-          !_isFuzzyNoiseOrSummary(rows[i].text, isLowerHalf: i >= n ~/ 2) &&
           _looksLikeProductName(rows[i].text);
     }
 
@@ -822,11 +844,7 @@ class ReceiptParser {
           // numbers, so numbers printed above the name move after it.
           final StringBuffer text = StringBuffer(rows[i].text);
           for (final int j in claimed) {
-            final String numRow = rows[j].text.trim().replaceFirst(
-              RegExp(r'^[LlTt][xX8*](?=\s+\S)'),
-              '1x',
-            );
-            text.write(' $numRow');
+            text.write(' ${rows[j].text}');
           }
           out.add(_Row(<_Cell>[
             _Cell(text: text.toString().trim(), left: 0, right: 0),
@@ -852,37 +870,16 @@ class ReceiptParser {
   List<String> _joinSplitAmounts(List<String> tokens) {
     final List<String> out = <String>[];
     final RegExp threeDigits = RegExp(r'^\d{3}[.,;:)\]]*$');
-    final RegExp threeZeroLookalikes = RegExp(r'^[0-9OQDGoqd]{3}[.,;:)\]]*$');
     final RegExp startsWithDotDigits = RegExp(r'^[.]\d{3}');
 
     for (int i = 0; i < tokens.length; i++) {
       final String token = tokens[i];
-      // `(` + `1` + `)` -> `(1)` so parenthesised discounts parse cleanly.
-      if (token == '(' &&
-          i + 2 < tokens.length &&
-          tokens[i + 2] == ')' &&
-          RegExp(r'^[\d.,]+$').hasMatch(tokens[i + 1])) {
-        out.add('(${tokens[i + 1]})');
-        i += 2;
-        continue;
-      }
-
       final bool endsWithSeparator = RegExp(r'[.,]$').hasMatch(token);
       if (endsWithSeparator && i + 1 < tokens.length) {
         final String next = tokens[i + 1];
         // `18,` + `000`  -> `18,000`;  `(1,` + `300)` -> `(1,300)`
         if (threeDigits.hasMatch(next)) {
           out.add('$token$next');
-          i++;
-          continue;
-        }
-        // `18,` + `OOO` -> `18,000` when trailing 000 was misread as O/Q/D.
-        if (RegExp(r'^\(?-?\d{1,3}[.,]$').hasMatch(token) &&
-            threeZeroLookalikes.hasMatch(next)) {
-          final String fixedNext = next
-              .replaceAll(RegExp(r'[OQDoqd]'), '0')
-              .replaceAll('G', '6');
-          out.add('$token$fixedNext');
           i++;
           continue;
         }
@@ -914,6 +911,29 @@ class ReceiptParser {
         continue;
       }
 
+      // `69` + `O` + `300` -> `69.300` — OCR membaca pemisah ribuan (titik)
+      // sebagai huruf/simbol (O, +, M) sehingga nominal pecah jadi 3 token.
+      // Gabungkan kembali dengan titik di posisi pemisah.
+      if (i + 2 < tokens.length &&
+          RegExp(r'^\d{1,3}$').hasMatch(token) &&
+          RegExp(r'^[OoMm+]{1,2}$').hasMatch(tokens[i + 1]) &&
+          RegExp(r'^\d{1,3}$').hasMatch(tokens[i + 2])) {
+        out.add('$token.${tokens[i + 2]}');
+        i += 2;
+        continue;
+      }
+
+      // `34` + `0300` -> `34.300` — OCR menambah nol di depan bagian ribuan
+      // (mis. "300" jadi "0300") sehingga nominal pecah jadi 2 token.
+      // Gabungkan: buang nol terdepan token kedua, sisipkan titik.
+      if (i + 1 < tokens.length &&
+          RegExp(r'^\d{1,3}$').hasMatch(token) &&
+          RegExp(r'^0\d{3}$').hasMatch(tokens[i + 1])) {
+        out.add('$token.${tokens[i + 1].substring(1)}');
+        i++;
+        continue;
+      }
+
       out.add(token);
     }
     return out;
@@ -927,63 +947,26 @@ class ReceiptParser {
           .toList(),
     );
 
-    // Drop a stray 1-char trailing border/tax flag after a printed amount
-    // (e.g. `9.600 L` or `12.200 I`).
-    if (tokens.length >= 2 &&
-        amountValue(tokens.last) == null &&
-        tokens.last.length == 1 &&
-        RegExp(r'^[A-Za-z|\-_.,)]$').hasMatch(tokens.last)) {
-      final int? prevAmt = amountValue(tokens[tokens.length - 2]);
-      if (prevAmt != null && prevAmt >= 100) {
-        tokens.removeLast();
-      }
-    }
-
     // Scan from the right for the trailing numeric block.
     bool hasMultiplier = false;
-    int? gluedQty;
     int cut = tokens.length;
-    int? garbledTrailingCopy;
-    if (tokens.length >= 2 &&
-        amountValue(tokens.last) == null &&
-        _garbledThousandsToken.hasMatch(tokens.last)) {
-      final int? prevAmt = amountValue(tokens[tokens.length - 2]);
-      if (prevAmt != null && prevAmt >= 500) {
-        garbledTrailingCopy = prevAmt;
-        cut = tokens.length - 1;
-      }
-    }
-    final int numericEnd = cut;
     while (cut > 0) {
       final String token = tokens[cut - 1];
       if (amountValue(token) != null) {
         cut--;
         continue;
       }
-      if (_isMultiplier(token) && cut < numericEnd) {
+      if (_isMultiplier(token) && cut < tokens.length) {
         hasMultiplier = true;
         cut--;
         continue;
-      }
-      if (cut < numericEnd) {
-        final int? nextAmt = amountValue(tokens[cut]);
-        final int? q = _parseGluedMultiplier(
-          token,
-          allowLeadingL: cut == 1 && nextAmt != null && nextAmt >= 500,
-        );
-        if (q != null && q > 0) {
-          hasMultiplier = true;
-          gluedQty = q;
-          cut--;
-          continue;
-        }
       }
       break;
     }
 
     // Positions of the amount tokens inside the numeric block.
     final List<int> amountPositions = <int>[];
-    for (int i = cut; i < numericEnd; i++) {
+    for (int i = cut; i < tokens.length; i++) {
       if (amountValue(tokens[i]) != null) {
         amountPositions.add(i);
       }
@@ -991,9 +974,7 @@ class ReceiptParser {
 
     // A lone small integer is far more likely to be part of the product name
     // ("ROKOK MILD 16", "TELUR 1 KG") than a price.
-    if (amountPositions.length == 1 &&
-        !hasMultiplier &&
-        garbledTrailingCopy == null) {
+    if (amountPositions.length == 1 && !hasMultiplier) {
       final String token = tokens[amountPositions.first];
       final int value = amountValue(token)!;
       // Parenthesised/minus values are discounts, never part of a name.
@@ -1002,30 +983,6 @@ class ReceiptParser {
           !token.contains(RegExp(r'[.,()\-]'))) {
         amountPositions.clear();
         cut = tokens.length;
-        garbledTrailingCopy = null;
-      }
-    }
-
-    // Recover corrupted middle unit price between `qty` and divisible `subtotal`
-    // (e.g. `PIUK 350N 2 3,MO 7.800` -> qty=2, unit=3900, total=7800).
-    List<int>? recoveredMiddle;
-    if (amountPositions.length == 1 &&
-        !hasMultiplier &&
-        garbledTrailingCopy == null &&
-        cut >= 2) {
-      final int tot = amountValue(tokens[amountPositions.first])!;
-      final String garbledMid = tokens[cut - 1];
-      final int? q = int.tryParse(tokens[cut - 2]);
-      if (q != null &&
-          q >= 1 &&
-          q <= 99 &&
-          RegExp(r'^\d{1,3}[.,][A-Za-z0-9]{2,3}[.,;:)\]]*$')
-              .hasMatch(garbledMid) &&
-          tot >= 500 &&
-          tot % q == 0 &&
-          (tot ~/ q) >= 100) {
-        recoveredMiddle = <int>[q, tot ~/ q, tot];
-        cut -= 2;
       }
     }
 
@@ -1050,16 +1007,10 @@ class ReceiptParser {
       }
     }
 
-    final List<int> numbers = recoveredMiddle ??
-        <int>[
-          ?gluedQty,
-          for (int i = cut; i < numericEnd; i++)
-            if (amountValue(tokens[i]) case final int v) v,
-          ?garbledTrailingCopy,
-        ];
-    if (numbers.length > 3) {
-      numbers.removeRange(0, numbers.length - 3);
-    }
+    final List<int> numbers = <int>[
+      for (int i = cut; i < tokens.length; i++)
+        if (amountValue(tokens[i]) case final int v) v,
+    ];
 
     final List<String> nameTokens = tokens
         .sublist(0, cut)
@@ -1074,7 +1025,6 @@ class ReceiptParser {
       name: _cleanName(nameTokens.join(' ')),
       numbers: numbers,
       hasMultiplier: hasMultiplier,
-      hasGarbledCopy: garbledTrailingCopy != null,
     );
   }
 
@@ -1082,14 +1032,12 @@ class ReceiptParser {
   // Stage 3 — interpret a row as an item
   // ---------------------------------------------------------------------------
 
-  _ItemDraft? _readItem(_Row row, {bool isLowerHalf = false}) {
+  _ItemDraft? _readItem(_Row row) {
     final _RowParts parts = _splitRow(row);
     if (parts.numbers.isEmpty || parts.name.isEmpty) {
       return null;
     }
-    if (_noiseWords.hasMatch(parts.name) ||
-        _totalWords.hasMatch(parts.name) ||
-        _isFuzzyNoiseOrSummary(parts.name, isLowerHalf: isLowerHalf)) {
+    if (_isNonItemRow(row.text)) {
       return null;
     }
     if (!_looksLikeProductName(parts.name)) {
@@ -1101,77 +1049,18 @@ class ReceiptParser {
     if (candidates.isEmpty) {
       return null;
     }
-    return _ItemDraft(parts.name, candidates);
-  }
-
-  static int _editDist(String a, String b) {
-    if (a == b) return 0;
-    if ((a.length - b.length).abs() > 2) return 99;
-    List<int> prev = List<int>.generate(b.length + 1, (int i) => i);
-    List<int> cur = List<int>.filled(b.length + 1, 0);
-    for (int i = 1; i <= a.length; i++) {
-      cur[0] = i;
-      for (int j = 1; j <= b.length; j++) {
-        final int cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
-        cur[j] = math.min(
-          math.min(prev[j] + 1, cur[j - 1] + 1),
-          prev[j - 1] + cost,
-        );
-      }
-      final List<int> swap = prev;
-      prev = cur;
-      cur = swap;
-    }
-    return prev[b.length];
-  }
-
-  /// Rejects OCR-corrupted footer/summary labels (`T.TAL LTO`, `TGMAI`,
-  /// `KEMBAIIAD`) so they are not recorded as purchased items.
-  static bool _isFuzzyNoiseOrSummary(String name, {required bool isLowerHalf}) {
-    const List<String> shortLabels = <String>[
-      'total',
-      'tunai',
-      'kembali',
-      'diskon',
-      'belanja',
+    // Harga negatif adalah diskon, retur, atau baris yang salah baca — bukan
+    // barang yang dibeli. OCR sering mengubah `Disc. -3,700` menjadi sesuatu
+    // seperti `01.SC. -39700`; tanpa penjaga ini baris itu menjadi item
+    // bernama `SC` berharga minus dan seluruh aritmetika struk rusak.
+    final List<_ItemCandidate> purchasable = <_ItemCandidate>[
+      for (final _ItemCandidate candidate in candidates)
+        if (candidate.lineTotal > 0 && candidate.unit > 0) candidate,
     ];
-    const List<String> longLabels = <String>[
-      'kembalian',
-      'subtotal',
-      'discount',
-      'andahemat',
-    ];
-    for (final String rawTok in name.toLowerCase().split(RegExp(r'\s+'))) {
-      final String norm = rawTok
-          .replaceAll('.', 'o')
-          .replaceAll('0', 'o')
-          .replaceAll('1', 'i')
-          .replaceAll('3', 'e')
-          .replaceAll('4', 'a')
-          .replaceAll('5', 's')
-          .replaceAll('6', 'g')
-          .replaceAll('7', 't')
-          .replaceAll('8', 'b')
-          .replaceAll(RegExp(r'[^a-z]'), '');
-      if (norm.length < 4) continue;
-      for (final String target in shortLabels) {
-        if (_editDist(norm, target) <= 1) {
-          return true;
-        }
-      }
-      for (final String target in longLabels) {
-        final int maxDist = isLowerHalf ? 2 : 1;
-        if (_editDist(norm, target) <= maxDist) {
-          return true;
-        }
-      }
-      if (isLowerHalf &&
-          (RegExp(r'^t[gu][mn][a4][il]$').hasMatch(norm) ||
-              RegExp(r'^k[aeo][mn]x?[bp][a4][l1i]{1,2}$').hasMatch(norm))) {
-        return true;
-      }
+    if (purchasable.isEmpty) {
+      return null;
     }
-    return false;
+    return _ItemDraft(parts.name, purchasable);
   }
 
   /// Every plausible `(qty, unit, lineTotal)` reading of the trailing numbers.
@@ -1211,14 +1100,6 @@ class ReceiptParser {
       if (a > 0 && a <= 999 && a * c == b) {
         out.add(_ItemCandidate(qty: a, unit: c, lineTotal: b));
       }
-      // When unit price equals line total (`1x` misread as `18` -> `[18, 10000, 10000]`),
-      // recover `qty = 1` (or `a ~/ 10`) before keeping the unmatched `a`.
-      if (b > 0 && b == c && a > 1) {
-        if (a >= 10 && a <= 99 && (a ~/ 10) * b == c) {
-          out.add(_ItemCandidate(qty: a ~/ 10, unit: b, lineTotal: c));
-        }
-        out.add(_ItemCandidate(qty: 1, unit: b, lineTotal: c));
-      }
       // As printed, even if it does not multiply out (line-level discount).
       if (a > 0 && a <= 999 && c > 0) {
         out.add(_ItemCandidate(qty: a, unit: b, lineTotal: c));
@@ -1248,9 +1129,6 @@ class ReceiptParser {
     }
 
     // Single amount: one unit at that price.
-    if (nums.first <= 0) {
-      return const <_ItemCandidate>[];
-    }
     return <_ItemCandidate>[
       _ItemCandidate(qty: 1, unit: nums.first, lineTotal: nums.first),
     ];
@@ -1260,7 +1138,7 @@ class ReceiptParser {
     final List<_ItemCandidate> out = <_ItemCandidate>[];
     final Set<String> seen = <String>{};
     for (final _ItemCandidate c in candidates) {
-      if (c.qty <= 0 || c.unit <= 0 || c.lineTotal <= 0) {
+      if (c.qty <= 0 || c.unit < 0 || c.lineTotal < 0) {
         continue;
       }
       final String key = '${c.qty}:${c.unit}:${c.lineTotal}';
@@ -1320,30 +1198,14 @@ class ReceiptParser {
     for (int i = rows.length - 1; i >= 0; i--) {
       final _Row row = rows[i];
       final String text = row.text;
-      if (!_totalWords.hasMatch(text) ||
+      if (!_hasTotalKeyword(text) ||
           _subtotalWords.hasMatch(text) ||
-          _pointOrCouponWords.hasMatch(text) ||
+          _itemCountWords.hasMatch(text) ||
           _changeWords.hasMatch(text)) {
         continue;
       }
       if (_paymentWords.hasMatch(text)) {
         continue;
-      }
-      // Alfamart prints `TOTAL ITEM  2  12.200` on the same row. Reject pure
-      // count rows (`TOTAL ITEM : 2`), but keep `TOTAL ITEM` when it ends with
-      // a separate monetary amount (>= 500 or formatted thousands).
-      final bool hasItemCountWord = _itemCountWords.hasMatch(text);
-      if (hasItemCountWord) {
-        final _RowParts parts = _splitRow(row);
-        final bool hasMoneyWithCount = parts.numbers.length >= 2 &&
-            parts.numbers.last >= 500;
-        final bool hasFormattedThousands =
-            RegExp(r'\d[.,]\d{3}\b').hasMatch(text) &&
-                parts.numbers.isNotEmpty &&
-                parts.numbers.last >= 500;
-        if (!hasMoneyWithCount && !hasFormattedThousands) {
-          continue;
-        }
       }
       final int rank = _totalRank(text);
       final int? value = _valueForLabel(rows, i);
@@ -1361,7 +1223,73 @@ class ReceiptParser {
         bestRank = rank;
       }
     }
+    // Pembulatan: struk Indomaret kadang mencetak subtotal (TOTAL) lalu baris
+    // PEMBULATAN, dan TOTAL akhirnya = subtotal + pembulatan. Bila baris TOTAL
+    // akhir tidak terbaca (rusak OCR), rekonstruksi dari subtotal + pembulatan.
+    // (Diskon TIDAK dikurangkan di sini: pada struk yang TOTAL-nya sudah final,
+    // mengurangkan diskon akan meleset. Pembulatan aman karena nilainya kecil
+    // dan hanya ada bila memang dicetak.)
+    final int? pembulatan = _pembulatanValue(rows);
+    if (pembulatan != null && best != null && (best + pembulatan) >= 100) {
+      best = best + pembulatan;
+    }
+
+    // Fallback & koreksi: nominal pembayaran non-tunai (DEBIT/QRIS/dst) SAMA
+    // dengan total belanja. Jadi bila baris TOTAL tidak terbaca, ATAU nilainya
+    // meleset jauh dari nominal pembayaran (tanda TOTAL rusak oleh OCR), pakai
+    // nominal pembayaran yang lebih bisa diandalkan.
+    final int? payVal = _paymentValue(rows);
+    if (payVal != null) {
+      if (best == null || (best - payVal).abs() > 100) {
+        best = payVal;
+      }
+    }
     return best;
+  }
+
+  /// Nilai baris PEMBULATAN (pembulatan rupiah), bila ada.
+  int? _pembulatanValue(List<_Row> rows) {
+    for (final _Row row in rows) {
+      if (row.text.toUpperCase().contains('PEMBULAT') ||
+          row.text.toUpperCase().contains('PEMBULATAN')) {
+        final _RowParts parts = _splitRow(row);
+        if (parts.numbers.isNotEmpty) {
+          return parts.numbers.last;
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Nominal pada baris pembayaran non-tunai (DEBIT, QRIS, dst).
+  ///
+  /// Pembayaran non-tunai membayarkan persis total belanja (tidak ada
+  /// kembalian), jadi nominalnya adalah total. Dipakai sebagai fallback saat
+  /// baris TOTAL rusak oleh OCR. Tunai/CASH dikecualikan karena nominalnya
+  /// bisa lebih besar dari total (uang yang diserahkan, bukan total).
+  int? _paymentValue(List<_Row> rows) {
+    final RegExp nonCash = RegExp(
+      r'\b(debit|kredit|qris|gopay|go-?pay|ovo|dana|shopeepay|linkaja|'
+      r'bca|mandiri|bri|bni|cimb|permata)\b',
+      caseSensitive: false,
+    );
+    for (int i = rows.length - 1; i >= 0; i--) {
+      final String text = rows[i].text;
+      if (!nonCash.hasMatch(text)) {
+        continue;
+      }
+      if (_changeWords.hasMatch(text) || _totalWords.hasMatch(text)) {
+        continue;
+      }
+      final _RowParts parts = _splitRow(rows[i]);
+      if (parts.numbers.isNotEmpty) {
+        final int v = parts.numbers.last;
+        if (v >= 100) {
+          return v;
+        }
+      }
+    }
+    return null;
   }
 
   int _totalRank(String text) {
@@ -1377,9 +1305,6 @@ class ReceiptParser {
         t.contains('total harga')) {
       return 3;
     }
-    if (_itemCountWords.hasMatch(t)) {
-      return 1;
-    }
     if (t.contains('total')) {
       return 2;
     }
@@ -1387,6 +1312,226 @@ class ReceiptParser {
       return 1;
     }
     return 0;
+  }
+
+  /// Apakah baris ini mengandung kata "total" — baik yang terbaca bersih
+  /// (`TOTAL`) maupun yang rusak oleh OCR (`TKDTAL`, `TOTA-L`, `TCDTAL`, dst).
+  ///
+  /// OCR sering merusak label TOTAL (hurufnya tebal & kecil), sehingga regex
+  /// persis saja tidak cukup. Kami terima kata yang jarak editnya <= 2 dari
+  /// "TOTAL" atau "JUMLAH", dengan panjang yang masuk akal (4-8 huruf).
+  bool _hasTotalKeyword(String text) {
+    if (_totalWords.hasMatch(text)) {
+      return true;
+    }
+    for (final String raw in text.toUpperCase().split(RegExp(r'[^A-Z]+'))) {
+      final String w = raw;
+      if (w.length < 4 || w.length > 8) {
+        continue;
+      }
+      // TOTAL harus diawali T, JUMLAH diawali J. Ini penting agar nama produk
+      // yang kebetulan dekat secara jarak edit (mis. "BOTOL" jarak 2 dari
+      // "TOTAL") tidak ikut dianggap baris total.
+      if (w.startsWith('T') && _editDistance(w, 'TOTAL') <= 2) {
+        return true;
+      }
+      if (w.startsWith('J') && _editDistance(w, 'JUMLAH') <= 2) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Apakah baris ini baris non-item (total, DPP, PPN, pembayaran, nomor toko,
+  /// dst)?
+  ///
+  /// OCR merusak LABEL baris-baris ini (DPP->`D+DP`, PPN->`P&DLO`,
+  /// TUNAI->`TKWNAI`), sehingga regex persis saja tidak cukup. Kami hanya
+  /// memeriksa KATA PERTAMA (label) baris — bukan semua kata — agar nama
+  /// produk yang kebetulan mengandung kata mirip tidak ikut terfilter. Label
+  /// yang jarak editnya <= 2 dari kata kunci non-item dianggap baris non-item.
+  /// True bila [text] adalah baris alamat/kontak toko, bukan barang.
+  ///
+  /// Struk Indonesia mencetak alamat lengkap di bawah nama toko. Baris alamat
+  /// sering berakhir dengan kode pos lima digit yang lalu terbaca sebagai
+  /// harga, mis. `KEBUMEN. 54330` menjadi barang seharga 54.330. Syarat
+  /// tambahan "minimal dua kata berhuruf" menjaga harga lima digit tanpa
+  /// pemisah (`SARI ROTI 12500`) tetap dianggap harga.
+  bool _isAddressLine(String text) {
+    final String t = text.trim();
+    if (t.isEmpty) {
+      return false;
+    }
+    if (_addressWords.hasMatch(t)) {
+      return true;
+    }
+    if (_phoneNumber.hasMatch(t)) {
+      return true;
+    }
+    if (!_postalCode.hasMatch(t)) {
+      return false;
+    }
+    final int words = RegExp(r'[A-Za-z]{2,}').allMatches(t).length;
+    return words >= 2;
+  }
+
+  /// Baris lanjutan alamat: berakhir dengan kode pos lima digit dan masih
+  /// memuat nama tempat (`KEBUMEN. 54330`).
+  bool _isPostalContinuation(String text) {
+    final String t = text.trim();
+    return _postalCode.hasMatch(t) && RegExp(r'[A-Za-z]{2,}').hasMatch(t);
+  }
+
+  /// True bila baris memiliki struktur item 3 angka (`qty unit total` dengan
+  /// `qty * unit == total`), mis. `SAORI S L.HTH23 1 3.400 3.400`. Baris seperti
+  /// ini adalah produk yang dibeli, sehingga kecocokan fuzzy longgar pada kata
+  /// pertama (mis. `SAORI` ≈ `STORE`, `DAIA` ≈ `DANA`) tidak boleh menolaknya.
+  bool _hasItemArithmetic(String text) {
+    final _RowParts parts = _splitRow(
+      _Row(<_Cell>[_Cell(text: text, left: 0, right: 0)]),
+    );
+    if (parts.numbers.length < 3) return false;
+    final int n = parts.numbers.length;
+    final int a = parts.numbers[n - 3];
+    final int b = parts.numbers[n - 2];
+    final int c = parts.numbers[n - 1];
+    return a > 0 && a <= 99 && b >= 100 && a * b == c;
+  }
+
+  /// Ambang jarak edit fuzzy untuk label non-item/ringkasan.
+  /// - <= 4 huruf (DANA, CASH, OVO, QRIS, TAX): hanya cocok persis (0),
+  ///   kecuali DPP/PPN (1) — mencegah `DAIA` cocok `DANA`.
+  /// - 5 huruf (STORE, TUNAI, DEBIT, KASIR, GOPAY): maks jarak 1 — mencegah
+  ///   `SAORI` cocok `STORE`.
+  /// - >= 6 huruf (KEMBALI, SHOPEEPAY, PEMBULATAN, dst): maks jarak 2.
+  static int _fuzzyLabelThreshold(String key) {
+    if (key == 'DPP' || key == 'PPN') return 1;
+    if (key.length <= 4) return 0;
+    if (key.length == 5) return 1;
+    return 2;
+  }
+
+  bool _isNonItemRow(String text) {
+    if (_isAddressLine(text)) {
+      return true;
+    }
+    if (_noiseWords.hasMatch(text) || _totalWords.hasMatch(text)) {
+      return true;
+    }
+    if (_hasTotalKeyword(text)) {
+      return true;
+    }
+    final String first = text.toUpperCase().split(RegExp(r'\s+')).first;
+    final String label = first.replaceAll(RegExp(r'[^A-Z]'), '');
+    if (label.length < 3 || label.length > 9) {
+      return false;
+    }
+    final bool hasItemMath = _hasItemArithmetic(text);
+    const List<String> keys = <String>[
+      'DPP', 'PPN', 'PAJAK', 'TAX', 'TUNAI', 'CASH', 'DEBIT', 'KREDIT',
+      'QRIS', 'GOPAY', 'SHOPEEPAY', 'KEMBALI', 'DISKON', 'POTONGAN',
+      'PEMBULATAN', 'STORE', 'KASIR',
+    ];
+    for (final String k in keys) {
+      if (label == k) {
+        return true;
+      }
+      if (hasItemMath) continue;
+      final int maxEdit = _fuzzyLabelThreshold(k);
+      if (maxEdit > 0 &&
+          label.length >= k.length - 1 &&
+          label.length <= k.length + 2 &&
+          _editDistance(label, k) <= maxEdit) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Apakah baris ini baris ringkasan (TOTAL, SUBTOTAL, DPP, PPN, pembayaran,
+  /// kembalian, pembulatan)? Baris ringkasan menandai AKHIR daftar item —
+  /// setelah baris ini, tidak ada item lagi. Dipakai untuk menghentikan
+  /// deteksi item agar baris DPP/PPN/TUNAI/KEMBALI yang labelnya rusak OCR
+  /// tidak ikut terdeteksi sebagai item.
+  bool _isSummaryRow(String text) {
+    // Baris header kolom "ITEM ... TOTAL" tidak punya nilai angka; itu BUKAN
+    // baris ringkasan (ia muncul SEBELUM item). Baris ringkasan selalu punya
+    // nilai (total, DPP, PPN, pembayaran).
+    if (!RegExp(r'\d').hasMatch(text)) {
+      return false;
+    }
+    if (_hasTotalKeyword(text) ||
+        _subtotalWords.hasMatch(text) ||
+        _savingsSummary.hasMatch(text)) {
+      return true;
+    }
+    final String first = text.toUpperCase().split(RegExp(r'\s+')).first;
+    final String label = first.replaceAll(RegExp(r'[^A-Z]'), '');
+    if (label.length < 3 || label.length > 9) {
+      return false;
+    }
+    final bool hasItemMath = _hasItemArithmetic(text);
+    // Catatan: DISKON / DISC / POTONGAN sengaja TIDAK dimasukkan ke sini
+    // karena pada struk Alfamart/Alfamidi baris diskon per-item (`Disc. -4,800`)
+    // muncul DI TENGAH daftar barang. Jika masuk ke summary, loop berhenti dini
+    // dan barang-barang di bawahnya hilang. Baris diskon tetap disaring oleh
+    // `_isNonItemRow` dan dihitung oleh `_extractDiscounts`.
+    const List<String> keys = <String>[
+      'DPP', 'PPN', 'PAJAK', 'TAX', 'TUNAI', 'CASH', 'DEBIT', 'KREDIT',
+      'QRIS', 'GOPAY', 'OVO', 'DANA', 'SHOPEEPAY', 'KEMBALI', 'KEMBALIAN',
+      'PEMBULATAN', 'JUMLAH', 'TAGIHAN',
+    ];
+    for (final String k in keys) {
+      if (label == k) {
+        return true;
+      }
+      if (hasItemMath) continue;
+      final int maxEdit = _fuzzyLabelThreshold(k);
+      if (maxEdit > 0 &&
+          label.length >= k.length - 1 &&
+          label.length <= k.length + 2 &&
+          _editDistance(label, k) <= maxEdit) {
+        return true;
+      }
+    }
+    if (hasItemMath) return false;
+    // Bentuk TOTAL yang rusak berat oleh OCR (TKDTAL, TK9TAL, TKDTAXZ, dst)
+    // selalu diawali TK/TC (T + K/C) dan panjang 5-7 huruf. Nama produk
+    // diawali TE/TR/TO dst, jadi tidak ikut cocok.
+    if (label.length >= 5 && label.length <= 7) {
+      if (label.startsWith('TK') || label.startsWith('TC')) {
+        return true;
+      }
+    }
+    // Bentuk DPP yang rusak (DFJP, DPID, dst): harus diawali DP/DF, bukan
+    // sembarang kata berawalan D (agar produk seperti DAIA/DOVE atau baris
+    // `Disc. -4,800` di tengah struk tidak menghentikan parsing item).
+    if (label.length >= 3 &&
+        label.length <= 4 &&
+        (label.startsWith('DP') || label.startsWith('DF'))) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Jarak Levenshtein (untuk pencocokan kata yang rusak oleh OCR).
+  static int _editDistance(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+    List<int> prev = List<int>.generate(b.length + 1, (int i) => i);
+    for (int i = 1; i <= a.length; i++) {
+      List<int> cur = <int>[i];
+      for (int j = 1; j <= b.length; j++) {
+        cur.add(<int>[
+          prev[j] + 1,
+          cur[j - 1] + 1,
+          prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1),
+        ].reduce((int x, int y) => x < y ? x : y));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
   }
 
   /// Sum of all discount lines, as a positive number.
@@ -1484,25 +1629,27 @@ class ReceiptParser {
         return alias.value;
       }
     }
-    if (RegExp(r'a[l1i]fa[,.\s]*[mn]?[a4]rt').hasMatch(haystack)) {
-      return 'Alfamart';
-    }
-    if (RegExp(r'a[l1i]fa[mn][i1l]d[i1l]').hasMatch(haystack)) {
-      return 'Alfamidi';
-    }
-    if (RegExp(r'[l1i]nd[o0][mn][a4]r').hasMatch(haystack)) {
-      return 'Indomaret';
-    }
 
+    bool previousWasAddress = false;
     for (final _Row row in rows.take(6)) {
       final String t = row.text.trim();
+      final bool isAddress = _isAddressLine(t) ||
+          (previousWasAddress && _isPostalContinuation(t));
+      previousWasAddress = isAddress;
       if (t.length < 3 || t.length > 40) {
         continue;
       }
       if (_nonStoreLine.hasMatch(t) || _datePattern.hasMatch(t)) {
         continue;
       }
+      if (isAddress) {
+        continue;
+      }
       if (_noiseWords.hasMatch(t) || _paymentWords.hasMatch(t)) {
+        continue;
+      }
+      // Baris barang berakhir dengan harga; nama toko tidak.
+      if (RegExp(r'\d{3,}\s*$').hasMatch(t)) {
         continue;
       }
       if (_digitRatio(t) > 0.4) {
@@ -1557,19 +1704,7 @@ class ReceiptParser {
     if (letters < 2) {
       return false;
     }
-    if (letters / t.length < 0.3) {
-      return false;
-    }
-    // Reject digit-only-prefixed OCR remnants such as `18 5.OAD` where no
-    // word has letters without an embedded price dot/comma.
-    final List<String> toks =
-        t.split(RegExp(r'\s+')).where((String s) => s.isNotEmpty).toList();
-    final bool hasRealWord = toks.any(
-      (String tok) =>
-          RegExp(r'^[A-Za-z]{2,}').hasMatch(tok) ||
-          RegExp(r'^\d+[/-]?[A-Za-z]{2,}$').hasMatch(tok),
-    );
-    return hasRealWord;
+    return letters / t.length >= 0.3;
   }
 
   String _cleanName(String s) {
@@ -1690,6 +1825,11 @@ class ReceiptParser {
       if (month < 1 || month > 12 || day < 1 || day > 31) {
         continue;
       }
+      // OCR sering membaca `19` sebagai `34`. Tahun masa depan berarti tanggal
+      // itu salah baca, bukan tanggal struk yang sebenarnya.
+      if (year > DateTime.now().year) {
+        continue;
+      }
       return _DateParts(year: year, month: month, day: day);
     }
     return null;
@@ -1702,11 +1842,9 @@ class _RowParts {
     required this.name,
     required this.numbers,
     required this.hasMultiplier,
-    this.hasGarbledCopy = false,
   });
 
   final String name;
   final List<int> numbers;
   final bool hasMultiplier;
-  final bool hasGarbledCopy;
 }
