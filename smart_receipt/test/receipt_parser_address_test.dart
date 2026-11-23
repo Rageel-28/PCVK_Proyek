@@ -160,4 +160,32 @@ void main() {
     );
     expect(p.items[1].price, 9000);
   });
+
+  test('format 2-baris dengan 15/TO 4.0IN 4.00 dan nama toko OIFAMART/AIFAMART terbaca utuh', () {
+    final ParsedReceipt p = parser.parse(_raw(<String>[
+      'OIFAMART JOGJA',
+      'CIMORY',
+      'IN 2.000 2.5N',
+      'CIMORY IARET.IT',
+      'TO 9.0N 9.000',
+      'FRESTEA RA4.',
+      'IN 8.000 8.00',
+      'ICE CREAS ADA',
+      '15 5.0XD 5.000',
+      'KANRTER',
+      'TX 10.CID0 10.0IND',
+      'LE MINERALE',
+      'TO 4.0IN 4.00',
+      'TOTAI RO38.000',
+    ]));
+
+    expect(p.store, 'Alfamart');
+    expect(p.total, 38000);
+    expect(p.itemsTotal, 38000);
+    expect(p.items, hasLength(6));
+    expect(
+      p.items.map((ParsedItem i) => i.lineTotal).toList(),
+      <int>[2000, 9000, 8000, 5000, 10000, 4000],
+    );
+  });
 }

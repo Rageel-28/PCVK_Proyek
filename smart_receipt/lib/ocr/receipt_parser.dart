@@ -260,8 +260,10 @@ class ReceiptParser {
   /// names in [_knownMerchants] fail.
   static const Map<String, String> _merchantStems = <String, String>{
     'indomar': 'Indomaret',
-    'alfam': 'Alfamart',
     'alfami': 'Alfamidi',
+    'famidi': 'Alfamidi',
+    'alfam': 'Alfamart',
+    'famart': 'Alfamart',
     'lawson': 'Lawson',
     'circle k': 'Circle K',
     'familymart': 'FamilyMart',
@@ -762,12 +764,12 @@ class ReceiptParser {
   /// 18,000          <- line total    (numbers below the name)
   /// ```
   /// Token qty+pengali pada sub-baris bertumpuk (mis. `1x`, `2x`, `1K`, `1N`,
-  /// `TX`, `TI`, `TO`, `IN`, `IX`, `LX`) yang muncul sebelum harga pada format
-  /// struk 2 baris.
+  /// `1S`, `TX`, `TI`, `TO`, `IN`, `IX`, `LX`) yang muncul sebelum harga pada
+  /// format struk 2 baris.
   static int? _stackedQtyToken(String token) {
     final String t = token.trim().toUpperCase();
     if (t.length != 2) return null;
-    if (RegExp(r'^[1-9][XKGN*]$').hasMatch(t)) {
+    if (RegExp(r'^[1-9][XKGNS*]$').hasMatch(t)) {
       return int.tryParse(t[0]);
     }
     if (RegExp(r'^[ILT][XKGION8*]$').hasMatch(t)) {
@@ -778,7 +780,7 @@ class ReceiptParser {
 
   /// True bila baris adalah sub-baris kuantitas+harga bertumpuk
   /// (mis. `1x 8.000 8.000`, `TX 9.0.0 9.000`, `1K 10.000 10.CIUD`,
-  /// `IN 5.000 5.000`, `TO 10.GUD0 10.0IND`, `TO 4.000 4.00`).
+  /// `IN 5.000 5.000`, `15 5.0XD 5.000`, `TO 10.GUD0 10.0IND`, `TO 4.0IN 4.00`).
   /// Mengembalikan versi rapi (`1 x 8000 8000` atau `1 x 10000`) bila cocok,
   /// else `null`.
   String? _normalizeStackedQtyRow(String text) {
@@ -786,7 +788,18 @@ class ReceiptParser {
       text.split(RegExp(r'\s+')).where((String t) => t.isNotEmpty).toList(),
     );
     if (tokens.length < 2 || tokens.length > 5) return null;
-    final int? qty = _stackedQtyToken(tokens.first);
+    int? qty = _stackedQtyToken(tokens.first);
+    bool digitMangledOneX = false;
+    if (qty == null &&
+        tokens.length >= 3 &&
+        RegExp(r'^1[58]$').hasMatch(tokens.first)) {
+      // OCR kadang membaca `1x` sebagai `15` atau `18` (`x` -> `5`/`8`).
+      // Hanya diterima sebagai `qty=1` bila kolom harga punya token rusak
+      // yang awalan ribuannya sama dengan harga valid di kolom satunya
+      // (mis. `15 5.0XD 5.000`), sehingga qty asli `15 5.000 75.000` aman.
+      qty = 1;
+      digitMangledOneX = true;
+    }
     if (qty == null) return null;
     // Jangan salah anggap baris nama produk ("IN MIE 5000", "TO GO 10000")
     // sebagai sub-baris kuantitas+harga.
@@ -794,18 +807,29 @@ class ReceiptParser {
       return null;
     }
     final List<int> amounts = <int>[];
+    final List<String> unparsed = <String>[];
     for (int i = 1; i < tokens.length; i++) {
       final int? v = amountValue(tokens[i]);
       if (v != null && v >= 100) {
         amounts.add(v);
+      } else {
+        unparsed.add(tokens[i]);
       }
     }
-    // Bila kedua kolom harga punya awalan ribuan identik tetapi tiga nol di
-    // belakangnya rusak OCR (mis. `TO 10.GUD0 10.0IND` untuk `1x 10.000 10.000`),
+    if (digitMangledOneX) {
+      if (amounts.length != 1 || unparsed.isEmpty) return null;
+      final int thousands = amounts.first ~/ 1000;
+      final bool prefixMatches = thousands >= 1 &&
+          unparsed.any((String u) => u.startsWith('$thousands.'));
+      if (!prefixMatches) return null;
+      return '1 x ${amounts.first} ${amounts.first}';
+    }
+    // Bila kedua kolom harga punya awalan ribuan identik tetapi nol di
+    // belakangnya rusak OCR (mis. `TO 10.GUD0 10.0IND` atau `TO 4.0IN 4.00`),
     // pulihkan ribuan bulatnya hanya bila tidak ada digit 1-9 pada sufiks.
     if (amounts.isEmpty && tokens.length >= 3) {
       final RegExp corruptedThousands =
-          RegExp(r'^(\d{1,3})[.,]([A-Za-z0\-]{3,4})$');
+          RegExp(r'^(\d{1,3})[.,]([A-Za-z0\-]{2,4})$');
       final List<int> prefixes = <int>[];
       for (int i = 1; i < tokens.length; i++) {
         final RegExpMatch? m = corruptedThousands.firstMatch(tokens[i]);

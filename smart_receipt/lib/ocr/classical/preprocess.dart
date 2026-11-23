@@ -1129,8 +1129,23 @@ Prepared prepare(GrayImage gray, {double targetLineHeight = P.targetLineHeight})
   final double origP90 = base.length > 0 ? _percentile(base, 90) : 255.0;
   base = gentleContrastLift(normalizeIllumination(base), origP90: origP90);
 
-  // 1. Binarisasi awal hanya untuk menaksir sudut (buang artefak tepi dulu).
-  final BinaryImage probe = binarize(base);
+  // 1. Binarisasi awal hanya untuk menaksir sudut: buang area di luar masker
+  //    kertas dan artefak tepi dulu supaya objek latar (mis. tepi horizontal
+  //    printer/meja) tidak menarik sudut ke 0° alih-alih sudut teks.
+  BinaryImage probe = binarize(base);
+  if (paper != null && math.min(probe.width, probe.height) >= 60) {
+    int kp = math.max(
+        3, (P.paperMaskErodeFrac * math.min(probe.width, probe.height)).round());
+    if (kp.isEven) kp += 1;
+    final BinaryImage probePaper = _morphRect(paper, kp, true);
+    final BinaryImage maskedProbe = BinaryImage.zeros(probe.width, probe.height);
+    for (int i = 0; i < probe.length; i++) {
+      if (probe.data[i] != 0 && probePaper.data[i] != 0) {
+        maskedProbe.data[i] = 255;
+      }
+    }
+    if (maskedProbe.hasInk) probe = maskedProbe;
+  }
   _stripArtifacts(probe);
   final double angle = estimateSkew(probe);
 

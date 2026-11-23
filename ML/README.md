@@ -215,9 +215,9 @@ Praproses juga diperkuat secara identik di Python & Dart:
 | `Dataset Citra doc` (`split=test`, 4 struk asli) | CER 56,15% (foto 69,85%) | **CER 35,03% (foto 44,27%)** |
 | `Dataset Citra items` (`split=test`, 12 baris asli) | CER 25,07% | **CER 14,48%** |
 | `testdata/real` (2 struk rujukan) | 23 harga, 2/2 total | **26 harga, 2/2 total** |
-| `testdata/user` (5 struk foto pengguna) | 4/5 terbaca (`jogja` 0 baris), 8 harga | **5/5 terbaca, 25 harga (3,1×), 4/5 total** |
-| `testdata/random` (14 struk acak Indonesia) | 50 harga, 10/14 total | **99 harga (+98%), 12/14 total** |
-| Port Dart (`flutter test`) | 175/175, `receipts_v2` 135/138 (3 harga meleset), aset 4,28 MB | **179/179, `receipts_v2` 135/138 (100% harga benar), aset 1,60 MB** |
+| `testdata/user` (5 struk foto pengguna) | 4/5 terbaca (`jogja` 0 baris), 8 harga | **5/5 terbaca, 25 harga (3,1×), `jogja` 6/6 item = Rp 38.000** |
+| `testdata/random` (14 struk acak Indonesia) | 50 harga, 10/14 total | **97 harga (+94%), 12/14 total** |
+| Port Dart (`flutter test`) | 175/175, `receipts_v2` 135/138 (3 harga meleset), aset 4,28 MB | **181/181, `receipts_v2` 135/138 (100% harga benar), aset 1,60 MB** |
 
 ### Alur latih ulang hibrida
 

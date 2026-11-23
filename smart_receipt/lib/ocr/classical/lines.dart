@@ -52,8 +52,11 @@ double referenceHeight(List<int> heights) {
   final double high = _percentile(sorted, 75);
   if (high <= 0) return 0.0;
 
+  // Ambang bawah 0.38 * p75 membuang garis pemisah tipis (~8-15 px) tanpa
+  // ikut membuang baris tunggal (~45-55 px) ketika >= 40% pita tergabung
+  // ganda (~105-130 px) menyeret p75 ke klaster 2x.
   final List<int> kept = sorted
-      .where((int h) => h >= 0.5 * high && h <= 1.5 * high)
+      .where((int h) => h >= 0.38 * high && h <= 1.5 * high)
       .toList();
   if (kept.isEmpty) return high;
   final double mid = _percentile(kept, 50);

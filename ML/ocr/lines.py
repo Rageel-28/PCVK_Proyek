@@ -107,7 +107,10 @@ def _reference_height(heights: np.ndarray) -> float:
     high = float(np.percentile(heights, 75))
     if high <= 0:
         return 0.0
-    kept = heights[(heights >= 0.5 * high) & (heights <= 1.5 * high)]
+    # Ambang bawah 0.38 * p75 membuang garis pemisah tipis (~8-15 px vs teks ~50 px)
+    # tanpa ikut membuang baris tunggal (~45-55 px) ketika >= 40% pita tergabung
+    # ganda (~105-130 px) menyeret p75 ke klaster 2x.
+    kept = heights[(heights >= 0.38 * high) & (heights <= 1.5 * high)]
     if kept.size == 0:
         return high
     return float(np.median(kept[kept <= np.median(kept)]))

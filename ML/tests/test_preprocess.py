@@ -243,3 +243,28 @@ def test_paper_mask_returns_none_on_full_frame_clean_scan() -> None:
     for y in range(60, 520, 40):
         scan[y : y + 14, 30:360] = 30
     assert _paper_mask(scan) is None
+
+
+def test_prepare_deskew_ignores_horizontal_dark_background_outside_paper() -> None:
+    import cv2
+    from ocr.preprocess import prepare
+
+    # Struk miring +2.5° di atas meja abu-abu + kotak printer hitam tegak 0° di sisi kiri/kanan.
+    # Tanpa masking kertas pada probe, tepi horizontal printer di 0° menyaingi sudut teks.
+    canvas = np.full((700, 460), 175, dtype=np.uint8)
+    canvas[120:480, 35:425] = 20  # printer hitam horizontal 0°
+    paper = np.full((620, 220), 240, dtype=np.uint8)
+    for y in range(40, 560, 32):
+        paper[y : y + 12, 20:200] = 30
+    # Putar struk -2.5° (sehingga koreksi yang dibutuhkan sekitar +2.5°) lalu tempel.
+    padded = np.full((700, 460), 0, dtype=np.uint8)
+    mask = np.zeros((700, 460), dtype=np.uint8)
+    padded[40:660, 120:340] = paper
+    mask[40:660, 120:340] = 255
+    M = cv2.getRotationMatrix2D((230, 350), -2.5, 1.0)
+    rot_p = cv2.warpAffine(padded, M, (460, 700), borderValue=0)
+    rot_m = cv2.warpAffine(mask, M, (460, 700), flags=cv2.INTER_NEAREST, borderValue=0)
+    canvas[rot_m > 0] = rot_p[rot_m > 0]
+
+    prep = prepare(canvas)
+    assert abs(prep.skew - 2.5) <= 0.8, f"skew={prep.skew}, seharusnya ~+2.5°"

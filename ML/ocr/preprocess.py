@@ -540,9 +540,21 @@ def prepare(gray: np.ndarray, target_line_height: float | None = None) -> Prepar
     orig_p90 = float(np.percentile(base, 90)) if base.size else 255.0
     base = gentle_contrast_lift(normalize_illumination(base), orig_p90=orig_p90)
 
-    # 1. Binarisasi awal, hanya untuk menaksir sudut (buang artefak tepi dulu
-    #    supaya latar/printer tidak mengacaukan proyeksi sudut).
+    # 1. Binarisasi awal, hanya untuk menaksir sudut: buang area di luar
+    #    masker kertas dan artefak tepi dulu supaya objek latar (mis. tepi
+    #    horizontal printer/meja) tidak menarik sudut ke 0° alih-alih sudut teks.
     probe = binarize(base)
+    if paper is not None and min(probe.shape) >= 60:
+        kp = int(max(3, round(C.PAPER_MASK_ERODE_FRAC * min(probe.shape))))
+        if kp % 2 == 0:
+            kp += 1
+        probe_paper = cv2.erode(
+            paper, cv2.getStructuringElement(cv2.MORPH_RECT, (kp, kp))
+        )
+        masked_probe = probe.copy()
+        masked_probe[probe_paper == 0] = 0
+        if (masked_probe == C.INK).any():
+            probe = masked_probe
     _strip_artifacts(probe)
     angle = estimate_skew(probe)
 

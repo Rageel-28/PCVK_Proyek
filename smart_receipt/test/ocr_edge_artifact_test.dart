@@ -17,7 +17,9 @@ import 'package:image/image.dart' as img;
 import 'package:smart_receipt/ocr/classical/char_classifier.dart';
 import 'package:smart_receipt/ocr/classical/gray_image.dart';
 import 'package:smart_receipt/ocr/classical/lexicon.dart';
+import 'package:smart_receipt/ocr/classical/lines.dart';
 import 'package:smart_receipt/ocr/classical/lm.dart';
+import 'package:smart_receipt/ocr/classical/params.dart';
 import 'package:smart_receipt/ocr/classical/pipeline.dart';
 import 'package:smart_receipt/ocr/classical/preprocess.dart';
 import 'package:smart_receipt/ocr/classical/templates.dart';
@@ -169,7 +171,7 @@ void main() {
           'itemsTotal=${parsed.itemsTotal} items=${parsed.items.length} -> '
           '${parsed.items.map((ParsedItem i) => "${i.name}:${i.qty}x${i.price}=${i.lineTotal}").join(", ")}');
       expect(parsed.store.toUpperCase(), contains('ALFAMART'));
-      expect(parsed.items.length, greaterThanOrEqualTo(5));
+      expect(parsed.items.length, 6);
       expect(parsed.total, 38000);
       expect(parsed.itemsTotal, 38000);
     }
@@ -193,5 +195,13 @@ void main() {
       expect(joined, contains('ALFAMART'));
       expect(joined, contains('37.800'));
     }
+  });
+
+  test('referenceHeight tetap akurat meski >= 50% pita tergabung ganda', () {
+    final double ref = referenceHeight(<int>[
+      45, 47, 48, 50, 53, 54, 55, 76, 101, 107, 107, 112, 118, 119, 130, 134,
+    ]);
+    expect(ref, inInclusiveRange(45.0, 58.0));
+    expect(ref * P.lineSplitRatio, lessThan(100.0));
   });
 }

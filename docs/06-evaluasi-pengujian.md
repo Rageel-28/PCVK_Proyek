@@ -140,10 +140,10 @@ penyaringan artefak tepi), hasil evaluasi terpadu lewat
 | `Dataset Citra doc` (`split=test`, 4 struk held-out) | CER 56,15% (foto 69,85%) | **CER 35,03% (foto 44,27%)** |
 | `Dataset Citra items` (`split=test`, 12 baris held-out) | CER 25,07% | **CER 14,48%** |
 | `testdata/real` (2 struk) | 23 harga, 2/2 total | **26 harga, 2/2 total** |
-| `testdata/user` (5 struk foto pengguna) | 4/5 terbaca (`jogja` 0 baris), 8 harga | **5/5 terbaca, 25 harga, 4/5 total (`jogja` 6/6 item = Rp 38.000)** |
-| `testdata/random` (14 struk acak Indonesia) | 50 harga, 10/14 total | **99 harga (+98%), 12/14 total** |
-| Uji paritas Dart (`flutter test`) | 175/175, 4,28 MB aset (`golden_vectors.json` ikut bundle) | **179/179 (200/200 golden sintetis+asli, 100% harga `receipts_v2`), 1,60 MB aset** |
-| Uji Python (`pytest`) | 217/217 | **222/222** |
+| `testdata/user` (5 struk foto pengguna) | 4/5 terbaca (`jogja` 0 baris), 8 harga | **5/5 terbaca, 25 harga (`jogja` 6/6 item = Rp 38.000, selisih Rp 0)** |
+| `testdata/random` (14 struk acak Indonesia) | 50 harga, 10/14 total | **97 harga (+94%), 12/14 total** |
+| Uji paritas Dart (`flutter test`) | 175/175, 4,28 MB aset (`golden_vectors.json` ikut bundle) | **181/181 (200/200 golden sintetis+asli, 100% harga `receipts_v2`), 1,60 MB aset** |
+| Uji Python (`pytest`) | 217/217 | **224/224** |
 
 `testdata/real/` menyimpan dua foto struk asli, `testdata/user/` lima foto
 struk uji pengguna, dan `testdata/random/` 14 struk acak Indonesia untuk

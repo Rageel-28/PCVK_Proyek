@@ -119,6 +119,21 @@ def test_reference_height_survives_merged_bands() -> None:
     assert _reference_height(heights) == pytest.approx(45.0, abs=2.0)
 
 
+def test_reference_height_survives_majority_double_merged_bands() -> None:
+    """Ketika >= 50% baris tergabung ganda (~105-134 px), p75 jatuh ke klaster 2x;
+    tinggi acuan harus tetap jatuh pada baris tunggal (~50 px), bukan 107 px.
+    """
+    from ocr.lines import _reference_height
+
+    heights = np.array(
+        [45, 47, 48, 50, 53, 54, 55, 76, 101, 107, 107, 112, 118, 119, 130, 134],
+        dtype=np.float64,
+    )
+    ref = _reference_height(heights)
+    assert 45.0 <= ref <= 58.0
+    assert ref * C.LINE_SPLIT_RATIO < 100.0
+
+
 def test_line_height_estimate_is_not_dragged_down_by_rules() -> None:
     from ocr.preprocess import estimate_line_height
 
