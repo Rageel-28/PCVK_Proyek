@@ -113,4 +113,60 @@ void main() {
       );
     }
   });
+
+  test('struk di atas printer/meja terang (alfamart_jogja) dan struk asli terbaca', () {
+    final LinearCharModel model = LinearCharModel.fromJsonString(
+      File('assets/ocr/char_clf.json').readAsStringSync(),
+    );
+    final CharLM lm =
+        CharLM.fromJsonString(File('assets/ocr/lm.json').readAsStringSync());
+    final Lexicon lexicon = Lexicon.fromJsonString(
+      File('assets/ocr/lexicon.json').readAsStringSync(),
+    );
+    final Templates templates = Templates.fromJsonString(
+      File('assets/ocr/templates.json').readAsStringSync(),
+    );
+
+    final File jogja = File('../testdata/user/01_alfamart_jogja.jpg');
+    if (jogja.existsSync()) {
+      final img.Image rgb =
+          img.decodeImage(jogja.readAsBytesSync())!.convert(numChannels: 3);
+      final PageResult res = recognizePage(
+        grayFromRgb(
+          rgb.getBytes(order: img.ChannelOrder.rgb),
+          rgb.width,
+          rgb.height,
+        ),
+        model,
+        lm: lm,
+        lexicon: lexicon,
+        templates: templates,
+      );
+      expect(
+        res.lines.length,
+        greaterThanOrEqualTo(15),
+        reason: 'alfamart_jogja dulu 0 baris; sekarang harus >= 15 baris',
+      );
+    }
+
+    final File alfa01 = File('../testdata/real/alfamart_01.jpeg');
+    if (alfa01.existsSync()) {
+      final img.Image rgb =
+          img.decodeImage(alfa01.readAsBytesSync())!.convert(numChannels: 3);
+      final PageResult res = recognizePage(
+        grayFromRgb(
+          rgb.getBytes(order: img.ChannelOrder.rgb),
+          rgb.width,
+          rgb.height,
+        ),
+        model,
+        lm: lm,
+        lexicon: lexicon,
+        templates: templates,
+      );
+      final String joined = res.text.toUpperCase();
+      expect(joined, contains('ALFAMART'));
+      expect(joined, contains('37.800'));
+    }
+  });
 }

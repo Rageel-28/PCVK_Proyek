@@ -99,6 +99,7 @@ def write_golden_vectors(
     out_path: str | Path,
     n_samples: int = 200,
     seed: int = 0,
+    real_features_path: str | Path | None = None,
 ) -> Path:
     """Tulis glyph contoh + fitur + prediksi Python untuk uji silang Dart.
 
@@ -113,38 +114,45 @@ def write_golden_vectors(
 
     data = np.load(features_path)
     F, y = data["F"], data["y"]
-
-    # Ambil glyph aslinya dari dataset mentah bila tersedia.
     raw_path = C.DATA_DIR / "chars.npz"
-    raw = np.load(raw_path)
-    X_raw = raw["X"]
+    X_raw = np.load(raw_path)["X"]
 
     rng = np.random.default_rng(seed)
-    picks = rng.choice(len(F), size=min(n_samples, len(F)), replace=False)
 
-    probs = predict_proba(clf, F[picks], 1.0)
-    pred = probs.argmax(axis=1)
-
-    # Pastikan fitur yang ditulis memang hasil ekstraksi dari gambar yang
-    # sama, bukan sekadar salinan cache.
-    recomputed = extract_features_batch(X_raw[picks])
-    if not np.allclose(recomputed, F[picks], atol=1e-4):
-        raise RuntimeError(
-            "fitur cache tidak cocok dengan hasil ekstraksi ulang; "
-            "jalankan ulang `python -m ocr.features`"
-        )
+    sources: list[tuple[np.ndarray, np.ndarray, np.ndarray, int]] = []
+    real_p = Path(real_features_path) if real_features_path else None
+    real_raw = C.DATA_DIR / "chars_real.npz"
+    if real_p is not None and real_p.exists() and real_raw.exists():
+        rdata = np.load(real_p)
+        Fr, yr = rdata["F"], rdata["y"]
+        Xr = np.load(real_raw)["X"]
+        n_half = n_samples // 2
+        sources.append((F, y, X_raw, min(n_samples - n_half, len(F))))
+        sources.append((Fr, yr, Xr, min(n_half, len(Fr))))
+    else:
+        sources.append((F, y, X_raw, min(n_samples, len(F))))
 
     entries = []
-    for k, idx in enumerate(picks):
-        entries.append(
-            {
-                "image": X_raw[idx].ravel().tolist(),
-                "label": C.IDX_TO_CHAR[int(y[idx])],
-                "feature": [round(float(v), 5) for v in F[idx]],
-                "pred": C.IDX_TO_CHAR[int(pred[k])],
-                "probs": [round(float(v), 6) for v in probs[k]],
-            }
-        )
+    for src_F, src_y, src_X, count in sources:
+        picks = rng.choice(len(src_F), size=count, replace=False)
+        probs = predict_proba(clf, src_F[picks], 1.0)
+        pred = probs.argmax(axis=1)
+        recomputed = extract_features_batch(src_X[picks])
+        if not np.allclose(recomputed, src_F[picks], atol=1e-4):
+            raise RuntimeError(
+                "fitur cache tidak cocok dengan hasil ekstraksi ulang; "
+                "jalankan ulang `python -m ocr.features`"
+            )
+        for k, idx in enumerate(picks):
+            entries.append(
+                {
+                    "image": src_X[idx].ravel().tolist(),
+                    "label": C.IDX_TO_CHAR[int(src_y[idx])],
+                    "feature": [round(float(v), 5) for v in src_F[idx]],
+                    "pred": C.IDX_TO_CHAR[int(pred[k])],
+                    "probs": [round(float(v), 6) for v in probs[k]],
+                }
+            )
 
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -154,12 +162,15 @@ def write_golden_vectors(
 
 def main() -> None:
     import joblib
-    from sklearn.svm import LinearSVC
 
     ap = argparse.ArgumentParser(description="Ekspor model karakter ke JSON.")
     ap.add_argument(
-        "--features", type=str, default=str(C.OUTPUT_DIR / "features.npz")
+        "--features", type=str, default=str(C.OUTPUT_DIR / "features_synth.npz")
     )
+    ap.add_argument(
+        "--real-features", type=str, default=str(C.OUTPUT_DIR / "features_real.npz")
+    )
+    ap.add_argument("--real-weight", type=float, default=3.0)
     ap.add_argument("--C", type=float, default=1.0)
     ap.add_argument(
         "--out", type=str, default=str(C.MODEL_DIR / "char_clf.json")
@@ -173,22 +184,35 @@ def main() -> None:
     ap.add_argument("--n-golden", type=int, default=200)
     args = ap.parse_args()
 
-    from ocr.train_char import fit_temperature, split_by_line
+    from ocr.train_char import plot_confusion, train
 
-    data = np.load(args.features)
-    F, y, ti = data["F"], data["y"], data["text_index"]
-    parts = split_by_line(ti)
-
-    clf = LinearSVC(C=args.C, max_iter=5000, random_state=C.RANDOM_SEED)
-    clf.fit(F[parts["train"]], y[parts["train"]])
-    temperature = fit_temperature(
-        clf.decision_function(F[parts["val"]]), y[parts["val"]]
+    real_path = Path(args.real_features) if args.real_features else None
+    use_real = real_path if (real_path and real_path.exists()) else None
+    result = train(
+        Path(args.features),
+        C_value=args.C,
+        seed=C.RANDOM_SEED,
+        real_features_path=use_real,
+        real_weight=args.real_weight,
     )
+    clf = result["clf"]
+    metrics = result["metrics"]
+    temperature = float(metrics["temperature"])
+
+    report_path = C.OUTPUT_DIR / "char_report.json"
+    report_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    plot_confusion(result, C.OUTPUT_DIR / "char_confusion.png")
 
     out = write_model(clf, args.out, temperature)
     print(f"model: {out} ({out.stat().st_size / 1e6:.2f} MB)")
 
-    golden = write_golden_vectors(clf, args.features, args.golden, args.n_golden)
+    golden = write_golden_vectors(
+        clf,
+        args.features,
+        args.golden,
+        args.n_golden,
+        real_features_path=use_real,
+    )
     print(f"golden vectors: {golden} ({golden.stat().st_size / 1e6:.2f} MB)")
 
     joblib.dump(clf, C.MODEL_DIR / "char_clf.joblib")

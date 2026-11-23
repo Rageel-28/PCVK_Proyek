@@ -135,10 +135,17 @@ DEFAULT_N_LINES = 15000
 # Praproses
 # ---------------------------------------------------------------------------
 SAUVOLA_WINDOW = 25           # jendela lokal Sauvola (px, ganjil)
+SAUVOLA_WINDOW_MAX = 45       # batas atas jendela lokal saat citra di-upscale
 SAUVOLA_K = 0.2               # sensitivitas Sauvola; 0.3 memakan goresan tipis
 SAUVOLA_R = 128.0             # rentang dinamis 8-bit
+SAUVOLA_SOLID_FRAC = 0.30     # fraksi p2..p80 untuk tambalan tinta padat (barcode/logo)
+SAUVOLA_SOLID_MAX = 100.0     # batas atas level abu-abu tambalan padat (hindari bayangan)
 TARGET_LINE_HEIGHT = 48.0     # tinggi baris yang dilihat classifier (px)
 MAX_UPSCALE = 5.0             # batas upscale; teks struk bisa sangat kecil
+MIN_SCALE = 0.5               # batas downscale; foto 3000px diperkecil agar jendela Sauvola pas
+MAX_INPUT_SIDE = 1600         # sisi terpanjang maksimum sebelum praproses
+ILLUM_MIN_SIDE = 200          # normalisasi iluminasi hanya untuk halaman utuh (>=200px)
+CONTRAST_LIFT_P1_MIN = 45.0   # angkat kontras lembut hanya bila tinta pudar (p1 > 45)
 DESKEW_MAX_ANGLE = 8.0        # derajat
 DESKEW_WORKING_HEIGHT = 600   # estimasi sudut dilakukan pada citra sekecil ini
 DESKEW_MIN_ANGLE = 0.3        # koreksi di bawah ini diabaikan
@@ -163,6 +170,10 @@ ARTIFACT_MAX_HEIGHT_FRAC = 0.50
 # Strip tipis yang menjulang hampir setinggi citra juga artefak.
 ARTIFACT_FULL_HEIGHT_FRAC = 0.80
 ARTIFACT_THIN_WIDTH_FRAC = 0.10
+# Objek gelap yang menempel tepi citra (printer, jari, bayangan tepi) dan
+# lebih tinggi dari 20% tinggi citra, atau komponen tunggal > 30% tinggi citra.
+ARTIFACT_BORDER_HEIGHT_FRAC = 0.20
+ARTIFACT_ANY_HEIGHT_FRAC = 0.30
 
 # ---------------------------------------------------------------------------
 # Segmentasi baris / kata / glyph

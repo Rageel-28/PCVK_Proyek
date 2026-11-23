@@ -1382,6 +1382,35 @@ class ReceiptParser {
     return _postalCode.hasMatch(t) && RegExp(r'[A-Za-z]{2,}').hasMatch(t);
   }
 
+  /// True bila baris memiliki struktur item 3 angka (`qty unit total` dengan
+  /// `qty * unit == total`), mis. `SAORI S L.HTH23 1 3.400 3.400`. Baris seperti
+  /// ini adalah produk yang dibeli, sehingga kecocokan fuzzy longgar pada kata
+  /// pertama (mis. `SAORI` ≈ `STORE`, `DAIA` ≈ `DANA`) tidak boleh menolaknya.
+  bool _hasItemArithmetic(String text) {
+    final _RowParts parts = _splitRow(
+      _Row(<_Cell>[_Cell(text: text, left: 0, right: 0)]),
+    );
+    if (parts.numbers.length < 3) return false;
+    final int n = parts.numbers.length;
+    final int a = parts.numbers[n - 3];
+    final int b = parts.numbers[n - 2];
+    final int c = parts.numbers[n - 1];
+    return a > 0 && a <= 99 && b >= 100 && a * b == c;
+  }
+
+  /// Ambang jarak edit fuzzy untuk label non-item/ringkasan.
+  /// - <= 4 huruf (DANA, CASH, OVO, QRIS, TAX): hanya cocok persis (0),
+  ///   kecuali DPP/PPN (1) — mencegah `DAIA` cocok `DANA`.
+  /// - 5 huruf (STORE, TUNAI, DEBIT, KASIR, GOPAY): maks jarak 1 — mencegah
+  ///   `SAORI` cocok `STORE`.
+  /// - >= 6 huruf (KEMBALI, SHOPEEPAY, PEMBULATAN, dst): maks jarak 2.
+  static int _fuzzyLabelThreshold(String key) {
+    if (key == 'DPP' || key == 'PPN') return 1;
+    if (key.length <= 4) return 0;
+    if (key.length == 5) return 1;
+    return 2;
+  }
+
   bool _isNonItemRow(String text) {
     if (_isAddressLine(text)) {
       return true;
@@ -1394,9 +1423,10 @@ class ReceiptParser {
     }
     final String first = text.toUpperCase().split(RegExp(r'\s+')).first;
     final String label = first.replaceAll(RegExp(r'[^A-Z]'), '');
-    if (label.length < 3 || label.length > 8) {
+    if (label.length < 3 || label.length > 9) {
       return false;
     }
+    final bool hasItemMath = _hasItemArithmetic(text);
     const List<String> keys = <String>[
       'DPP', 'PPN', 'PAJAK', 'TAX', 'TUNAI', 'CASH', 'DEBIT', 'KREDIT',
       'QRIS', 'GOPAY', 'SHOPEEPAY', 'KEMBALI', 'DISKON', 'POTONGAN',
@@ -1406,11 +1436,10 @@ class ReceiptParser {
       if (label == k) {
         return true;
       }
-      // Kata pendek (3 huruf) pakai ambang ketat (jarak <= 1) agar nama
-      // produk seperti "TEH" (jarak 2 dari "TAX") tidak ikut terfilter.
-      // Kata panjang boleh jarak <= 2.
-      final int maxEdit = k.length <= 3 ? 1 : 2;
-      if (label.length >= k.length - 1 &&
+      if (hasItemMath) continue;
+      final int maxEdit = _fuzzyLabelThreshold(k);
+      if (maxEdit > 0 &&
+          label.length >= k.length - 1 &&
           label.length <= k.length + 2 &&
           _editDistance(label, k) <= maxEdit) {
         return true;
@@ -1420,10 +1449,10 @@ class ReceiptParser {
   }
 
   /// Apakah baris ini baris ringkasan (TOTAL, SUBTOTAL, DPP, PPN, pembayaran,
-  /// kembalian, diskon)? Baris ringkasan menandai AKHIR daftar item — setelah
-  /// baris ini, tidak ada item lagi. Dipakai untuk menghentikan deteksi item
-  /// agar baris DPP/PPN/TUNAI/KEMBALI yang labelnya rusak OCR tidak ikut
-  /// terdeteksi sebagai item.
+  /// kembalian, pembulatan)? Baris ringkasan menandai AKHIR daftar item —
+  /// setelah baris ini, tidak ada item lagi. Dipakai untuk menghentikan
+  /// deteksi item agar baris DPP/PPN/TUNAI/KEMBALI yang labelnya rusak OCR
+  /// tidak ikut terdeteksi sebagai item.
   bool _isSummaryRow(String text) {
     // Baris header kolom "ITEM ... TOTAL" tidak punya nilai angka; itu BUKAN
     // baris ringkasan (ia muncul SEBELUM item). Baris ringkasan selalu punya
@@ -1431,7 +1460,9 @@ class ReceiptParser {
     if (!RegExp(r'\d').hasMatch(text)) {
       return false;
     }
-    if (_hasTotalKeyword(text) || _subtotalWords.hasMatch(text)) {
+    if (_hasTotalKeyword(text) ||
+        _subtotalWords.hasMatch(text) ||
+        _savingsSummary.hasMatch(text)) {
       return true;
     }
     final String first = text.toUpperCase().split(RegExp(r'\s+')).first;
@@ -1439,22 +1470,31 @@ class ReceiptParser {
     if (label.length < 3 || label.length > 9) {
       return false;
     }
+    final bool hasItemMath = _hasItemArithmetic(text);
+    // Catatan: DISKON / DISC / POTONGAN sengaja TIDAK dimasukkan ke sini
+    // karena pada struk Alfamart/Alfamidi baris diskon per-item (`Disc. -4,800`)
+    // muncul DI TENGAH daftar barang. Jika masuk ke summary, loop berhenti dini
+    // dan barang-barang di bawahnya hilang. Baris diskon tetap disaring oleh
+    // `_isNonItemRow` dan dihitung oleh `_extractDiscounts`.
     const List<String> keys = <String>[
       'DPP', 'PPN', 'PAJAK', 'TAX', 'TUNAI', 'CASH', 'DEBIT', 'KREDIT',
       'QRIS', 'GOPAY', 'OVO', 'DANA', 'SHOPEEPAY', 'KEMBALI', 'KEMBALIAN',
-      'DISKON', 'POTONGAN', 'PEMBULATAN', 'JUMLAH', 'TAGIHAN',
+      'PEMBULATAN', 'JUMLAH', 'TAGIHAN',
     ];
     for (final String k in keys) {
       if (label == k) {
         return true;
       }
-      final int maxEdit = k.length <= 3 ? 1 : 2;
-      if (label.length >= k.length - 1 &&
+      if (hasItemMath) continue;
+      final int maxEdit = _fuzzyLabelThreshold(k);
+      if (maxEdit > 0 &&
+          label.length >= k.length - 1 &&
           label.length <= k.length + 2 &&
           _editDistance(label, k) <= maxEdit) {
         return true;
       }
     }
+    if (hasItemMath) return false;
     // Bentuk TOTAL yang rusak berat oleh OCR (TKDTAL, TK9TAL, TKDTAXZ, dst)
     // selalu diawali TK/TC (T + K/C) dan panjang 5-7 huruf. Nama produk
     // diawali TE/TR/TO dst, jadi tidak ikut cocok.
@@ -1463,8 +1503,12 @@ class ReceiptParser {
         return true;
       }
     }
-    // Bentuk DPP yang rusak (DFJP, DPID, dst): diawali D, panjang 3-4 huruf.
-    if (label.length >= 3 && label.length <= 4 && label.startsWith('D')) {
+    // Bentuk DPP yang rusak (DFJP, DPID, dst): harus diawali DP/DF, bukan
+    // sembarang kata berawalan D (agar produk seperti DAIA/DOVE atau baris
+    // `Disc. -4,800` di tengah struk tidak menghentikan parsing item).
+    if (label.length >= 3 &&
+        label.length <= 4 &&
+        (label.startsWith('DP') || label.startsWith('DF'))) {
       return true;
     }
     return false;

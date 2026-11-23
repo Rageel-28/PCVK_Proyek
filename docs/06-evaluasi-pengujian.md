@@ -123,5 +123,27 @@ python3 -m ocr.synth_receipts --count 16 --seed 777
 python3 -m ocr.evaluate --fixtures ocr/output/synth_receipts
 ```
 
-`testdata/real/` menyimpan dua foto struk asli untuk pemeriksaan manual
-di luar domain sintetis.
+## 6. Hasil Pembaruan Hibrida (Karakter Asli + Praproses Foto Nyata)
+
+Setelah penggabungan `ML/Dataset Citra` dari branch `main`, penambahan
+panen karakter asli (`ML/ocr/harvest_real.py`, 18.177 glyph asli bersih /
+54.531 dengan augmentasi dari 53 struk `train+valid`), serta penguatan
+praproses (`normalize_illumination`, `gentle_contrast_lift`, jendela Sauvola
+berskala 25–45 px, closing 2×2, dan penyaringan artefak tepi), hasil evaluasi
+terpadu lewat `python -m ocr.benchmark_real` menunjukkan peningkatan di
+seluruh set uji:
+
+| Set Uji | Baseline Sintetis | **Model Hibrida + Praproses Baru** |
+|---|---|---|
+| `receipts_v2` (Python, 10 struk / 107 item) | CER 0,16%, exact 135/138, harga 98,1%, utuh 97,2% | **CER 0,16%, exact 136/138 (98,6%), harga 100,0%, utuh 99,1%** |
+| `Dataset Citra doc` (`split=test`, 4 struk held-out) | CER 56,15% (foto 69,85%) | **CER 35,03% (foto 44,27%)** |
+| `Dataset Citra items` (`split=test`, 12 baris held-out) | CER 25,07% | **CER 14,48%** |
+| `testdata/real` (2 struk) | 23 harga, 2/2 total | **26 harga, 2/2 total** |
+| `testdata/user` (5 struk foto pengguna) | 4/5 terbaca (`jogja` 0 baris), 8 harga | **5/5 terbaca, 20 harga** |
+| `testdata/random` (14 struk acak Indonesia) | 50 harga, 10/14 total | **70 harga, 12/14 total** |
+| Uji paritas Dart (`flutter test`) | 175/175, 4,28 MB aset (`golden_vectors.json` ikut bundle) | **178/178 (200/200 golden sintetis+asli, 100% harga `receipts_v2`), 1,60 MB aset** |
+| Uji Python (`pytest`) | 217/217 | **220/220** |
+
+`testdata/real/` menyimpan dua foto struk asli, `testdata/user/` lima foto
+struk uji pengguna, dan `testdata/random/` 14 struk acak Indonesia untuk
+evaluasi regresi di luar domain sintetis.

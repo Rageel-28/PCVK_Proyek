@@ -47,10 +47,17 @@ class P {
 
   // Praproses.
   static const int sauvolaWindow = 25;
+  static const int sauvolaWindowMax = 45;
   static const double sauvolaK = 0.2;
   static const double sauvolaR = 128.0;
+  static const double sauvolaSolidFrac = 0.30;
+  static const double sauvolaSolidMax = 100.0;
   static const double targetLineHeight = 48.0;
   static const double maxUpscale = 5.0;
+  static const double minScale = 0.5;
+  static const int maxInputSide = 1600;
+  static const int illumMinSide = 200;
+  static const double contrastLiftP1Min = 45.0;
   static const double deskewMaxAngle = 8.0;
   static const double deskewWorkingHeight = 600.0;
   static const double deskewMinAngle = 0.3;
@@ -69,6 +76,9 @@ class P {
   // Strip tipis yang menjulang hampir setinggi citra juga artefak.
   static const double artifactFullHeightFrac = 0.80;
   static const double artifactThinWidthFrac = 0.10;
+  // Objek gelap di tepi (printer/jari/bayangan) >20% tinggi, atau blob >30% tinggi.
+  static const double artifactBorderHeightFrac = 0.20;
+  static const double artifactAnyHeightFrac = 0.30;
 
   // Segmentasi.
   static const double lineSplitRatio = 1.45;

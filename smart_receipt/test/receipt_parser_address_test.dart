@@ -91,4 +91,43 @@ void main() {
     expect(p.store.toUpperCase(), isNot(contains('3800')));
     expect(p.store, isNot(contains('54330')));
   });
+
+  test('diskon per-item di tengah struk Alfamidi tidak menghentikan parsing item', () {
+    final ParsedReceipt p = parser.parse(_raw(<String>[
+      'ALFAMIDI KAMPUNG UTAN 2',
+      'SOFTIES DSHPE5S 1 15.900 15.900',
+      'DISC. -4.800',
+      'SAORI S L.HTH23 1 3.400 3.400',
+      'NAPOLEON HS STR 1 22.900 22.900',
+      'DISC. -5.900',
+      'INDFD BGK 335ML 1 19.000 19.000',
+      'DISC. -1.200',
+      'TOTAL ITEM 4 61.200',
+      'TOTAL DISC. 11.900',
+      'TOTAL BELANJA 49.300',
+      'TUNAI 100.000',
+    ]));
+
+    expect(p.items, hasLength(4));
+    expect(p.items.map((ParsedItem i) => i.lineTotal).toList(),
+        <int>[15900, 3400, 22900, 19000]);
+    expect(p.discountTotal, 11900);
+    expect(p.total, 49300);
+  });
+
+  test('produk berawalan huruf D (DAIA/DOVE) tidak dianggap baris DPP', () {
+    final ParsedReceipt p = parser.parse(_raw(<String>[
+      'ALFAMART SIDOMORO',
+      'DAIA DETERJEN 800G 1 18.500 18.500',
+      'DOVE SHAMPO 160ML 1 24.000 24.000',
+      'TOTAL BELANJA 42.500',
+      'DPP 38.288',
+      'PPN 4.212',
+    ]));
+
+    expect(p.items, hasLength(2));
+    expect(p.items[0].name.toUpperCase(), contains('DAIA'));
+    expect(p.items[1].name.toUpperCase(), contains('DOVE'));
+    expect(p.total, 42500);
+  });
 }
