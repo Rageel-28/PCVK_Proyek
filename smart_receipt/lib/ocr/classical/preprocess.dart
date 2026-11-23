@@ -770,35 +770,23 @@ class _PaperRegion {
   final int area;
 }
 
-/// Cari blob terang terbesar; ``null`` bila struk memenuhi bingkai (menyentuh
-/// keempat tepi) atau tidak ada kertas yang jelas.
-///
-/// Foto struk yang dipegang di atas kain/meja gelap membuat patch solid global
-/// di [sauvola] salah: persentil-2 jatuh ke latar, bukan tinta, sehingga
-/// seluruh latar jadi tinta dan semua baris menyatu. Memotong ke blob kertas
-/// dan membuang tinta di luarnya menyelesaikan masalah itu.
-_PaperRegion? _paperMask(GrayImage gray) {
+/// Ekstrak blob kertas terbesar di atas [threshold], isi lubang horizontal,
+/// dan kembalikan `null` bila menyentuh keempat tepi bingkai.
+_PaperRegion? _extractPaperBlob(GrayImage gray, double threshold, int closeKernel) {
   final int w = gray.width;
   final int h = gray.height;
-  if (w == 0 || h == 0) return null;
-
-  final double paperTone = _percentile(gray, 90);
-  final double threshold = paperTone * P.paperMaskThresholdFrac;
   final BinaryImage raw = BinaryImage.zeros(w, h);
   for (int i = 0; i < gray.length; i++) {
     if (gray.data[i] > threshold) raw.data[i] = 255;
   }
 
-  // Open (buang jembatan terang tipis ke kilau latar) lalu close (tutup lubang
-  // teks) supaya kertas menjadi satu blob utuh.
   int openK = P.paperMaskOpen;
   if (openK.isEven) openK += 1;
-  int closeK = P.paperMaskClose;
+  int closeK = closeKernel;
   if (closeK.isEven) closeK += 1;
   final BinaryImage opened = _morphRect(_morphRect(raw, openK, true), openK, false);
   final BinaryImage closed = _morphRect(_morphRect(opened, closeK, false), closeK, true);
 
-  // Lintasan pertama: cari seed dan luas komponen terbesar.
   final Uint8List visited = Uint8List(w * h);
   final Int32List stack = Int32List(w * h);
   int bestStart = -1;
@@ -836,7 +824,6 @@ _PaperRegion? _paperMask(GrayImage gray) {
   if (bestStart < 0) return null;
   if (bestArea < w * h * P.paperMaskMinAreaFrac) return null;
 
-  // Lintasan kedua: bangun mask komponen terbesar + bbox.
   final BinaryImage mask = BinaryImage.zeros(w, h);
   visited.fillRange(0, w * h, 0);
   int sp = 0;
@@ -867,7 +854,25 @@ _PaperRegion? _paperMask(GrayImage gray) {
     }
   }
 
-  // Menyentuh keempat tepi = struk memenuhi bingkai, tidak ada latar.
+  // Isi rentang horizontal per baris supaya lubang teks/bayangan tipis di
+  // dalam kertas tidak menghapus huruf pada langkah akhir masking.
+  for (int y = top; y < bottom; y++) {
+    final int row = y * w;
+    int first = -1;
+    int last = -1;
+    for (int x = left; x < right; x++) {
+      if (mask.data[row + x] != 0) {
+        if (first < 0) first = x;
+        last = x;
+      }
+    }
+    if (first >= 0 && last > first) {
+      for (int x = first; x <= last; x++) {
+        mask.data[row + x] = 255;
+      }
+    }
+  }
+
   bool touches(bool Function(int, int) test) {
     for (int i = 0; i < w * h; i++) {
       if (mask.data[i] != 0 && test(i % w, i ~/ w)) return true;
@@ -882,6 +887,37 @@ _PaperRegion? _paperMask(GrayImage gray) {
   if (touchesAll) return null;
 
   return _PaperRegion(mask, left, top, right, bottom, bestArea);
+}
+
+/// Cari blob terang terbesar; `null` bila struk memenuhi bingkai (menyentuh
+/// keempat tepi) atau tidak ada kertas yang jelas.
+_PaperRegion? _paperMask(GrayImage gray) {
+  final int w = gray.width;
+  final int h = gray.height;
+  if (w == 0 || h == 0) return null;
+
+  final double paperTone = _percentile(gray, 90);
+  final _PaperRegion? primary = _extractPaperBlob(
+    gray,
+    paperTone * P.paperMaskThresholdFrac,
+    P.paperMaskClose,
+  );
+  if (primary != null) return primary;
+
+  final double p95 = _percentile(gray, 95);
+  final double darkThr = p95 * P.paperMaskDarkFrac;
+  int darkCount = 0;
+  for (int i = 0; i < gray.length; i++) {
+    if (gray.data[i] < darkThr) darkCount++;
+  }
+  if (darkCount / gray.length >= P.paperMaskDarkMinRatio) {
+    return _extractPaperBlob(
+      gray,
+      p95 * P.paperMaskBrightFrac,
+      P.paperMaskBrightClose,
+    );
+  }
+  return null;
 }
 
 /// Salin sub-citra grayscale.

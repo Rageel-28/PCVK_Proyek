@@ -62,10 +62,14 @@ class P {
   static const double deskewWorkingHeight = 600.0;
   static const double deskewMinAngle = 0.3;
 
-  // Deteksi daerah kertas (foto struk di atas latar gelap).
+  // Deteksi daerah kertas (foto struk di atas latar gelap / meja + objek gelap).
   static const double paperMaskThresholdFrac = 0.60;
+  static const double paperMaskBrightFrac = 0.85;
+  static const double paperMaskDarkFrac = 0.45;
+  static const double paperMaskDarkMinRatio = 0.12;
   static const int paperMaskOpen = 9;
   static const int paperMaskClose = 21;
+  static const int paperMaskBrightClose = 25;
   static const double paperMaskMinAreaFrac = 0.15;
   static const double paperMaskErodeFrac = 0.02;
 

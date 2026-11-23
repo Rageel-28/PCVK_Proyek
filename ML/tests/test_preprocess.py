@@ -209,3 +209,37 @@ def test_artifact_mask_preserves_single_line_strip_glyphs() -> None:
     strip[6:34, 40:60] = 255
     mask = artifact_mask(strip)
     assert np.count_nonzero(mask) == 0
+
+
+def test_paper_mask_isolates_bright_receipt_over_light_table_and_dark_object() -> None:
+    from ocr.preprocess import _paper_mask
+
+    # Meja abu-abu terang (175) menyentuh 4 tepi + printer hitam (20) di kiri/kanan
+    # + struk kertas putih (235) di tengah dengan baris teks gelap di dalamnya.
+    img = np.full((600, 400), 175, dtype=np.uint8)
+    img[60:380, 40:120] = 20
+    img[60:380, 280:360] = 20
+    img[10:590, 125:275] = 235
+    # Baris teks gelap lebar di dalam kertas — tidak boleh melubangi masker kertas.
+    img[200:220, 140:260] = 35
+    img[300:320, 140:260] = 35
+
+    mask = _paper_mask(img)
+    assert mask is not None
+    # Area kertas dan teks di dalamnya terjaga sebagai 255.
+    assert mask[210, 200] == 255
+    assert mask[310, 200] == 255
+    # Area printer gelap & meja di luar kertas tersingkirkan (0).
+    assert mask[200, 70] == 0
+    assert mask[200, 320] == 0
+    assert mask[500, 30] == 0
+
+
+def test_paper_mask_returns_none_on_full_frame_clean_scan() -> None:
+    from ocr.preprocess import _paper_mask
+
+    # Scan penuh kertas putih tanpa objek gelap latar tidak boleh di-crop.
+    scan = np.full((600, 400), 240, dtype=np.uint8)
+    for y in range(60, 520, 40):
+        scan[y : y + 14, 30:360] = 30
+    assert _paper_mask(scan) is None

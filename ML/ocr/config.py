@@ -158,8 +158,12 @@ DESKEW_MIN_ANGLE = 0.3        # koreksi di bawah ini diabaikan
 # bingkai (tidak menyentuh keempat tepi); struk penuh bingkai diproses seperti
 # biasa tanpa pemotongan.
 PAPER_MASK_THRESHOLD_FRAC = 0.60  # ambang terang = 0.60 * persentil-90
+PAPER_MASK_BRIGHT_FRAC = 0.85     # fallback kertas putih di atas meja terang + objek gelap
+PAPER_MASK_DARK_FRAC = 0.45       # batas piksel gelap (< 0.45 * p95) untuk memicu fallback
+PAPER_MASK_DARK_MIN_RATIO = 0.12  # minimal 12% piksel gelap (printer/tangan/latar)
 PAPER_MASK_OPEN = 9               # kernel open: buang jembatan latar tipis
 PAPER_MASK_CLOSE = 21             # kernel close: tutup lubang teks
+PAPER_MASK_BRIGHT_CLOSE = 25      # kernel close sedikit lebih lebar untuk fallback terang
 PAPER_MASK_MIN_AREA_FRAC = 0.15   # kertas < 15% bingkai -> anggap tidak ada
 PAPER_MASK_ERODE_FRAC = 0.02      # erode mask: buang garis transisi di tepi
 

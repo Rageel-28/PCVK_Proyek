@@ -130,4 +130,34 @@ void main() {
     expect(p.items[1].name.toUpperCase(), contains('DOVE'));
     expect(p.total, 42500);
   });
+
+  test('format 2-baris 1x/TX/TI/TO/IN/1K dan RO38.000 terbaca lengkap tanpa Rp 1 noise', () {
+    final ParsedReceipt p = parser.parse(_raw(<String>[
+      'ALFAMART JOODA',
+      'CIMORY',
+      'IN 2-.00 2.000',
+      'CIMORY RARETNUT',
+      'TX 9.040 9.000',
+      'FRESTEA RA40',
+      'TI 8.000 8.000',
+      'ICE CREA. AICE',
+      'IN 5.000 5.000',
+      'KATIRTER',
+      'TO 10.GUD0 10.0IND',
+      'LE MINERALE',
+      'TO 4.000 4.00',
+      'TOTAI RO38.000',
+      'NN-....1.-I.3.2.8NAI PRID1363.0MID10 1 1',
+    ]));
+
+    expect(p.store, 'Alfamart');
+    expect(p.total, 38000);
+    expect(p.itemsTotal, 38000);
+    expect(p.items, hasLength(6));
+    expect(
+      p.items.map((ParsedItem i) => i.lineTotal).toList(),
+      <int>[2000, 9000, 8000, 5000, 10000, 4000],
+    );
+    expect(p.items[1].price, 9000);
+  });
 }

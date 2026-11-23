@@ -21,6 +21,9 @@ import 'package:smart_receipt/ocr/classical/lm.dart';
 import 'package:smart_receipt/ocr/classical/pipeline.dart';
 import 'package:smart_receipt/ocr/classical/preprocess.dart';
 import 'package:smart_receipt/ocr/classical/templates.dart';
+import 'package:smart_receipt/ocr/ocr_raw_text.dart';
+import 'package:smart_receipt/ocr/ocr_text_corrector.dart';
+import 'package:smart_receipt/ocr/receipt_parser.dart';
 
 /// Citra biner sintetis: strip vertikal penuh setinggi citra di tepi kiri
 /// (artefak bayangan) plus beberapa batang "teks" yang wajar.
@@ -147,6 +150,28 @@ void main() {
         greaterThanOrEqualTo(15),
         reason: 'alfamart_jogja dulu 0 baris; sekarang harus >= 15 baris',
       );
+      final OcrRawResult raw = OcrRawResult(
+        fullText: res.text,
+        lines: res.lines
+            .map((RecognizedLine l) => OcrLine(
+                  text: l.text,
+                  left: l.left.toDouble(),
+                  top: l.top.toDouble(),
+                  right: l.right.toDouble(),
+                  bottom: l.bottom.toDouble(),
+                ))
+            .toList(),
+      );
+      final OcrRawResult corrected = correctOcrText(raw);
+      final ParsedReceipt parsed = ReceiptParser().parse(corrected);
+      // ignore: avoid_print
+      print('JOGJA DART PARSED: store=${parsed.store} total=${parsed.total} '
+          'itemsTotal=${parsed.itemsTotal} items=${parsed.items.length} -> '
+          '${parsed.items.map((ParsedItem i) => "${i.name}:${i.qty}x${i.price}=${i.lineTotal}").join(", ")}');
+      expect(parsed.store.toUpperCase(), contains('ALFAMART'));
+      expect(parsed.items.length, greaterThanOrEqualTo(5));
+      expect(parsed.total, 38000);
+      expect(parsed.itemsTotal, 38000);
     }
 
     final File alfa01 = File('../testdata/real/alfamart_01.jpeg');

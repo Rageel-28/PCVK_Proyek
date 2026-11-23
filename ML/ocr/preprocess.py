@@ -321,36 +321,13 @@ def estimate_line_height(binary: np.ndarray) -> float:
     return float(np.percentile(picked, 75))
 
 
-def _paper_mask(gray: np.ndarray) -> np.ndarray | None:
-    """Mask daerah kertas (blob terang terbesar) bila ada latar gelap.
-
-    Foto struk yang dipegang di atas kain/meja gelap punya masalah: patch
-    solid global di :func:`sauvola` memakai persentil-2 sebagai acuan tinta,
-    dan di citra seperti itu persentil-2 jatuh ke **latar gelap**, bukan
-    tinta. Akibatnya seluruh latar menjadi tinta dan semua baris menyatu.
-
-    Fungsi ini mencari blob terang terbesar (kertasnya). Bila blob itu
-    **menyentuh keempat tepi** bingkai, struk memenuhi bingkai dan tidak ada
-    latar — kembalikan ``None`` supaya praproses berjalan seperti biasa.
-    Bila blob dikelilingi latar (atau hanya menempel sebagian tepi), kembalikan
-    mask-nya; pemanggil akan memotong citra ke blob itu dan membuang tinta di
-    luarnya.
-    """
-    if gray.size == 0:
-        return None
-    paper_tone = float(np.percentile(gray, 90))
-    threshold = paper_tone * C.PAPER_MASK_THRESHOLD_FRAC
+def _extract_paper_blob(
+    gray: np.ndarray, threshold: float, close_k: int
+) -> np.ndarray | None:
+    """Cari blob kertas terbesar di atas ``threshold`` dan tutup lubang dalamnya."""
     mask = (gray > threshold).astype(np.uint8) * C.INK
-
-    # Open dulu untuk memotong "jembatan" terang tipis yang menghubungkan
-    # kertas dengan kilau latar, lalu close untuk menutup lubang teks sehingga
-    # kertas menjadi satu blob utuh.
-    open_k = C.PAPER_MASK_OPEN
-    close_k = C.PAPER_MASK_CLOSE
-    if open_k % 2 == 0:
-        open_k += 1
-    if close_k % 2 == 0:
-        close_k += 1
+    open_k = C.PAPER_MASK_OPEN | 1
+    close_k = close_k | 1
     mask = cv2.morphologyEx(
         mask, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (open_k, open_k))
     )
@@ -369,7 +346,13 @@ def _paper_mask(gray: np.ndarray) -> np.ndarray | None:
     out = np.zeros_like(mask)
     out[labels == best] = C.INK
 
-    # Menyentuh keempat tepi = struk memenuhi bingkai, tidak ada latar.
+    # Isi rentang horizontal per baris: kertas struk utuh di bagian dalam,
+    # jadi lubang karena teks gelap/bayangan tipis tidak boleh menghapus huruf.
+    for row in range(out.shape[0]):
+        xs = np.flatnonzero(out[row])
+        if xs.size >= 2:
+            out[row, xs[0] : xs[-1] + 1] = C.INK
+
     touches_all = (
         (out[0, :] == C.INK).any()
         and (out[-1, :] == C.INK).any()
@@ -379,6 +362,32 @@ def _paper_mask(gray: np.ndarray) -> np.ndarray | None:
     if touches_all:
         return None
     return out
+
+
+def _paper_mask(gray: np.ndarray) -> np.ndarray | None:
+    """Mask daerah kertas (blob terang terbesar) bila ada latar gelap/objek luar.
+
+    Tahap 1 memakai ambang ``0.60 * p90`` untuk foto struk di atas kain/meja
+    gelap. Bila ambang itu menyentuh keempat tepi (mis. kertas putih di atas
+    meja abu-abu terang yang diapit printer hitam), namun citra jelas punya
+    >= 12% piksel gelap, tahap 2 mengisolasi kertas putih dengan ``0.85 * p95``.
+    """
+    if gray.size == 0:
+        return None
+    paper_tone = float(np.percentile(gray, 90))
+    primary = _extract_paper_blob(
+        gray, paper_tone * C.PAPER_MASK_THRESHOLD_FRAC, C.PAPER_MASK_CLOSE
+    )
+    if primary is not None:
+        return primary
+
+    p95 = float(np.percentile(gray, 95))
+    dark_ratio = float((gray < p95 * C.PAPER_MASK_DARK_FRAC).mean())
+    if dark_ratio >= C.PAPER_MASK_DARK_MIN_RATIO:
+        return _extract_paper_blob(
+            gray, p95 * C.PAPER_MASK_BRIGHT_FRAC, C.PAPER_MASK_BRIGHT_CLOSE
+        )
+    return None
 
 
 def _rotate_mask(mask: np.ndarray, angle: float) -> np.ndarray:

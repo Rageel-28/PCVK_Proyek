@@ -291,6 +291,9 @@ class ReceiptParser {
     }
     // Drop trailing punctuation left behind by OCR, e.g. "7.000,".
     t = t.replaceAll(RegExp(r'[,:;]+$'), '');
+    // Strip `Rp` prefix, termasuk salah baca huruf kecil `p` -> `O`/`0`/`D`
+    // pada `Rp38.000` -> `RO38.000` (hanya bila langsung diikuti digit).
+    t = t.replaceAll(RegExp(r'^r[p0od89]\.?(?=\s*\d)', caseSensitive: false), '').trim();
     t = t.replaceAll(RegExp(r'^rp\.?', caseSensitive: false), '').trim();
 
     bool negative = false;
@@ -758,10 +761,92 @@ class ReceiptParser {
   /// 4 4500          <- qty + unit
   /// 18,000          <- line total    (numbers below the name)
   /// ```
+  /// Token qty+pengali pada sub-baris bertumpuk (mis. `1x`, `2x`, `1K`, `1N`,
+  /// `TX`, `TI`, `TO`, `IN`, `IX`, `LX`) yang muncul sebelum harga pada format
+  /// struk 2 baris.
+  static int? _stackedQtyToken(String token) {
+    final String t = token.trim().toUpperCase();
+    if (t.length != 2) return null;
+    if (RegExp(r'^[1-9][XKGN*]$').hasMatch(t)) {
+      return int.tryParse(t[0]);
+    }
+    if (RegExp(r'^[ILT][XKGION8*]$').hasMatch(t)) {
+      return 1;
+    }
+    return null;
+  }
+
+  /// True bila baris adalah sub-baris kuantitas+harga bertumpuk
+  /// (mis. `1x 8.000 8.000`, `TX 9.0.0 9.000`, `1K 10.000 10.CIUD`,
+  /// `IN 5.000 5.000`, `TO 10.GUD0 10.0IND`, `TO 4.000 4.00`).
+  /// Mengembalikan versi rapi (`1 x 8000 8000` atau `1 x 10000`) bila cocok,
+  /// else `null`.
+  String? _normalizeStackedQtyRow(String text) {
+    final List<String> tokens = _joinSplitAmounts(
+      text.split(RegExp(r'\s+')).where((String t) => t.isNotEmpty).toList(),
+    );
+    if (tokens.length < 2 || tokens.length > 5) return null;
+    final int? qty = _stackedQtyToken(tokens.first);
+    if (qty == null) return null;
+    // Jangan salah anggap baris nama produk ("IN MIE 5000", "TO GO 10000")
+    // sebagai sub-baris kuantitas+harga.
+    if (tokens.skip(1).any((String t) => RegExp(r'^[A-Za-z]{2,}$').hasMatch(t))) {
+      return null;
+    }
+    final List<int> amounts = <int>[];
+    for (int i = 1; i < tokens.length; i++) {
+      final int? v = amountValue(tokens[i]);
+      if (v != null && v >= 100) {
+        amounts.add(v);
+      }
+    }
+    // Bila kedua kolom harga punya awalan ribuan identik tetapi tiga nol di
+    // belakangnya rusak OCR (mis. `TO 10.GUD0 10.0IND` untuk `1x 10.000 10.000`),
+    // pulihkan ribuan bulatnya hanya bila tidak ada digit 1-9 pada sufiks.
+    if (amounts.isEmpty && tokens.length >= 3) {
+      final RegExp corruptedThousands =
+          RegExp(r'^(\d{1,3})[.,]([A-Za-z0\-]{3,4})$');
+      final List<int> prefixes = <int>[];
+      for (int i = 1; i < tokens.length; i++) {
+        final RegExpMatch? m = corruptedThousands.firstMatch(tokens[i]);
+        if (m == null) continue;
+        final String suffix = m.group(2)!.toUpperCase();
+        if (RegExp(r'[0ODUQ]').hasMatch(suffix)) {
+          final int? p = int.tryParse(m.group(1)!);
+          if (p != null && p >= 1 && p <= 999) {
+            prefixes.add(p);
+          }
+        }
+      }
+      if (prefixes.length >= 2 &&
+          prefixes.every((int p) => p == prefixes.first)) {
+        final int recovered = prefixes.first * 1000;
+        return '$qty x $recovered $recovered';
+      }
+    }
+    if (amounts.isEmpty) return null;
+    if (amounts.length == 1) {
+      return '$qty x ${amounts.first}';
+    }
+    int unit = amounts.first;
+    final int lineTotal = amounts.last;
+    if (qty == 1 &&
+        unit != lineTotal &&
+        lineTotal % 100 == 0 &&
+        unit % 100 != 0 &&
+        (unit - lineTotal).abs() < 1000) {
+      unit = lineTotal;
+    }
+    return '$qty x $unit $lineTotal';
+  }
+
   /// True when every non-multiplier token on the row is an amount (clean or
-  /// OCR-mangled), e.g. `4 X 8O700 34O8OO`. Used to decide which rows are pure
-  /// number rows that belong to a product name printed on another row.
+  /// OCR-mangled), e.g. `4 X 8O700 34O8OO`, or a stacked `1x <price> <total>`
+  /// sub-line like `TI 8.000 8.000`.
   bool _isNumbersOnlyRow(String text) {
+    if (_normalizeStackedQtyRow(text) != null) {
+      return true;
+    }
     final List<String> tokens = text
         .split(RegExp(r'\s+'))
         .where((String t) => t.isNotEmpty)
@@ -844,7 +929,8 @@ class ReceiptParser {
           // numbers, so numbers printed above the name move after it.
           final StringBuffer text = StringBuffer(rows[i].text);
           for (final int j in claimed) {
-            text.write(' ${rows[j].text}');
+            final String sub = _normalizeStackedQtyRow(rows[j].text) ?? rows[j].text;
+            text.write(' $sub');
           }
           out.add(_Row(<_Cell>[
             _Cell(text: text.toString().trim(), left: 0, right: 0),
@@ -946,6 +1032,14 @@ class ReceiptParser {
           .where((String t) => t.isNotEmpty)
           .toList(),
     );
+
+    // Buang artefak tepi kanan tunggal (mis. `I`, `|`, `/`, `.`) yang muncul
+    // sesudah angka harga (`8.500 I`) agar pemindaian dari kanan tidak berhenti.
+    while (tokens.length >= 2 &&
+        RegExp(r'^[I|l/\\.,\-]+$').hasMatch(tokens.last) &&
+        amountValue(tokens[tokens.length - 2]) != null) {
+      tokens.removeLast();
+    }
 
     // Scan from the right for the trailing numeric block.
     bool hasMultiplier = false;
@@ -1050,12 +1144,17 @@ class ReceiptParser {
       return null;
     }
     // Harga negatif adalah diskon, retur, atau baris yang salah baca — bukan
-    // barang yang dibeli. OCR sering mengubah `Disc. -3,700` menjadi sesuatu
-    // seperti `01.SC. -39700`; tanpa penjaga ini baris itu menjadi item
-    // bernama `SC` berharga minus dan seluruh aritmetika struk rusak.
+    // barang yang dibeli. Nominal sangat kecil (< Rp 50) juga hampir selalu
+    // noise OCR (mis. `... 1 1` jadi Rp 1), kecuali kantong plastik Indomaret.
+    final String upperName = parts.name.toUpperCase();
+    final bool allowTinyBag =
+        upperName.contains('PLASTIK') || upperName.contains('KANTONG');
     final List<_ItemCandidate> purchasable = <_ItemCandidate>[
       for (final _ItemCandidate candidate in candidates)
-        if (candidate.lineTotal > 0 && candidate.unit > 0) candidate,
+        if (candidate.lineTotal > 0 &&
+            candidate.unit > 0 &&
+            (allowTinyBag || candidate.lineTotal >= 50))
+          candidate,
     ];
     if (purchasable.isEmpty) {
       return null;

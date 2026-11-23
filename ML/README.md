@@ -201,10 +201,11 @@ menggunakan gabungan:
 
 Praproses juga diperkuat secara identik di Python & Dart:
 1. Downscale citra beresolusi sangat tinggi (`> 1600 px`) & strip baris tunggal (`> 64 px`).
-2. `normalize_illumination` (max-filter + box-filter) untuk meratakan bayangan/lipatan kertas.
-3. `gentle_contrast_lift` khusus foto kamera bertinta pudar (`orig_p90 < 248`, `p1 > 45`).
-4. Tambalan tinta padat Sauvola diperketat (`min(100, p2 + 0.30*(p80 - p2))`) + jendela Sauvola berskala terbatas (`25..45 px`) + closing biner simetris `2×2`.
-5. `artifact_mask` membuang objek tepi tinggi (`> 20% h`) & blob non-karakter (`> 30% h`) khusus halaman penuh.
+2. `_paper_mask` 2-tahap dengan *horizontal span hole-fill* (mencegah lubang masker menghapus teks/harga di dalam kertas) + fallback kertas putih di atas meja terang yang diapit objek gelap (mis. printer/tangan).
+3. `normalize_illumination` (max-filter + box-filter) untuk meratakan bayangan/lipatan kertas.
+4. `gentle_contrast_lift` khusus foto kamera bertinta pudar (`orig_p90 < 248`, `p1 > 45`).
+5. Tambalan tinta padat Sauvola diperketat (`min(100, p2 + 0.30*(p80 - p2))`) + jendela Sauvola berskala terbatas (`25..45 px`) + closing biner simetris `2×2`.
+6. `artifact_mask` membuang objek tepi tinggi (`> 20% h`) & blob non-karakter (`> 30% h`) khusus halaman penuh.
 
 ### Perbandingan Baseline Sintetis vs Hibrida (`python -m ocr.benchmark_real`)
 
@@ -214,9 +215,9 @@ Praproses juga diperkuat secara identik di Python & Dart:
 | `Dataset Citra doc` (`split=test`, 4 struk asli) | CER 56,15% (foto 69,85%) | **CER 35,03% (foto 44,27%)** |
 | `Dataset Citra items` (`split=test`, 12 baris asli) | CER 25,07% | **CER 14,48%** |
 | `testdata/real` (2 struk rujukan) | 23 harga, 2/2 total | **26 harga, 2/2 total** |
-| `testdata/user` (5 struk foto pengguna) | 4/5 terbaca (`jogja` 0 baris), 8 harga | **5/5 terbaca, 20 harga (2,5×)** |
-| `testdata/random` (14 struk acak Indonesia) | 50 harga, 10/14 total | **70 harga (+40%), 12/14 total** |
-| Port Dart (`flutter test`) | 175/175, `receipts_v2` 135/138 (3 harga meleset), aset 4,28 MB | **178/178, `receipts_v2` 135/138 (100% harga benar), aset 1,60 MB** |
+| `testdata/user` (5 struk foto pengguna) | 4/5 terbaca (`jogja` 0 baris), 8 harga | **5/5 terbaca, 25 harga (3,1×), 4/5 total** |
+| `testdata/random` (14 struk acak Indonesia) | 50 harga, 10/14 total | **99 harga (+98%), 12/14 total** |
+| Port Dart (`flutter test`) | 175/175, `receipts_v2` 135/138 (3 harga meleset), aset 4,28 MB | **179/179, `receipts_v2` 135/138 (100% harga benar), aset 1,60 MB** |
 
 ### Alur latih ulang hibrida
 
