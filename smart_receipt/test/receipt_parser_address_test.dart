@@ -188,4 +188,31 @@ void main() {
       <int>[2000, 9000, 8000, 5000, 10000, 4000],
     );
   });
+
+  test('harga kolom kanan rusak (22.96.0, 19.0GAO) dan minus nyasar (15.900-) tidak membuang item', () {
+    final ParsedReceipt p = parser.parse(_raw(<String>[
+      'ALFAMIDI KAMPUNIT.C.O IVITAN 2',
+      'KACANG UTARA 2IKPU21',
+      'GRL..WR S.9OPRATMTA.N RT.0005 RW. 09',
+      'KRITIK & SA.R-AN..1500C-/O-.9.ALFACA.-.6L-AMU.CO.IO',
+      'WA/SMS.. 08111C.-.%.0888',
+      'SZ.GTIES DS..IPEC.S 1 15.900- 15.900',
+      'IT.SC. -4.800',
+      'SAORI S L.HTA23 1 3.4450. 3.400',
+      'NAPOLEON HS SIR 1 22.900 22.96.0',
+      'D1.SC. -5.900',
+      '-IN..5.NTD OR9K 3-JSM2. 1 19.000 19.0GAO',
+      'DISC -1.200',
+      'T-OT-DI ITE.T+. 4 61.20-.N',
+      'TI0..T-A-I.. BETANJ-.-A-.. 49.364NO',
+    ]));
+
+    expect(p.store, 'Alfamidi');
+    expect(p.items, hasLength(4));
+    expect(
+      p.items.map((ParsedItem i) => i.lineTotal).toList(),
+      <int>[15900, 3400, 22900, 19000],
+    );
+    expect(p.itemsTotal, 61200);
+  });
 }

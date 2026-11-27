@@ -1065,6 +1065,25 @@ class ReceiptParser {
       tokens.removeLast();
     }
 
+    // Bila token paling kanan adalah nominal rusak OCR (mis. `22.96.0`,
+    // `19.0GAO`) tepat sesudah harga valid di kolom sebelah kirinya
+    // (`1 22.900`, `1 19.000`), buang token rusak tsb agar pemindaian dari
+    // kanan tidak langsung berhenti dan tetap membaca qty + harga validnya.
+    if (tokens.length >= 2 && amountValue(tokens.last) == null) {
+      final int? prevVal = amountValue(tokens[tokens.length - 2]);
+      final RegExpMatch? mangledRight =
+          RegExp(r'^(\d{1,3})[.,][A-Za-z0-9.\-]{2,6}$').firstMatch(tokens.last);
+      if (prevVal != null && prevVal >= 100 && mangledRight != null) {
+        final int? prefix = int.tryParse(mangledRight.group(1)!);
+        final bool sameThousands = prefix != null && prevVal ~/ 1000 == prefix;
+        final bool hasQtyBefore = tokens.length >= 3 &&
+            amountValue(tokens[tokens.length - 3]) != null;
+        if (sameThousands || hasQtyBefore) {
+          tokens.removeLast();
+        }
+      }
+    }
+
     // Scan from the right for the trailing numeric block.
     bool hasMultiplier = false;
     int cut = tokens.length;
@@ -1214,6 +1233,11 @@ class ReceiptParser {
       // `qty unit total`
       if (a > 0 && a <= 999 && a * b == c) {
         out.add(_ItemCandidate(qty: a, unit: b, lineTotal: c));
+      }
+      // `qty unit- total` — tanda `-` nyasar di ujung harga satuan (mis.
+      // `1 15.900- 15.900`) sementara total barisnya positif dan cocok.
+      if (a > 0 && a <= 999 && b < 0 && c > 0 && a * (-b) == c) {
+        out.add(_ItemCandidate(qty: a, unit: -b, lineTotal: c));
       }
       // `total qty unit` (Indomaret prints the line total above the name)
       if (b > 0 && b <= 999 && b * c == a) {
