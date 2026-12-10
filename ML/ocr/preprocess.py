@@ -189,6 +189,7 @@ class Prepared:
     binary: np.ndarray      # biner setelah upscale, 255 = tinta
     scale: float            # faktor upscale yang diterapkan
     skew: float = 0.0       # sudut koreksi yang diterapkan (derajat)
+    char_height: float = 0.0  # perkiraan tinggi glyph (px) pada citra biner final
 
 
 def _profile_score(binary: np.ndarray) -> float:
@@ -353,11 +354,15 @@ def _extract_paper_blob(
         if xs.size >= 2:
             out[row, xs[0] : xs[-1] + 1] = C.INK
 
+    # Anggap menyentuh tepi hanya bila >= 10% panjang tepi tsb tertutup kertas,
+    # supaya ujung sudut kecil (mis. 6% tepi bawah) tidak membuang masker kertas
+    # tahap 1 yang sudah bersih memisahkan latar gelap.
+    edge_min = 0.10
     touches_all = (
-        (out[0, :] == C.INK).any()
-        and (out[-1, :] == C.INK).any()
-        and (out[:, 0] == C.INK).any()
-        and (out[:, -1] == C.INK).any()
+        float((out[0, :] == C.INK).mean()) >= edge_min
+        and float((out[-1, :] == C.INK).mean()) >= edge_min
+        and float((out[:, 0] == C.INK).mean()) >= edge_min
+        and float((out[:, -1] == C.INK).mean()) >= edge_min
     )
     if touches_all:
         return None
@@ -371,6 +376,9 @@ def _paper_mask(gray: np.ndarray) -> np.ndarray | None:
     gelap. Bila ambang itu menyentuh keempat tepi (mis. kertas putih di atas
     meja abu-abu terang yang diapit printer hitam), namun citra jelas punya
     >= 12% piksel gelap, tahap 2 mengisolasi kertas putih dengan ``0.85 * p95``.
+    Tahap 2 hanya diterima jika benar-benar menyempitkan lebar kertas
+    (``<= 85%`` lebar citra) sambil mempertahankan tinggi (``>= 65%``), agar
+    tidak memotong separuh atas struk penuh yang bercahaya lebih redup.
     """
     if gray.size == 0:
         return None
@@ -384,9 +392,13 @@ def _paper_mask(gray: np.ndarray) -> np.ndarray | None:
     p95 = float(np.percentile(gray, 95))
     dark_ratio = float((gray < p95 * C.PAPER_MASK_DARK_FRAC).mean())
     if dark_ratio >= C.PAPER_MASK_DARK_MIN_RATIO:
-        return _extract_paper_blob(
+        secondary = _extract_paper_blob(
             gray, p95 * C.PAPER_MASK_BRIGHT_FRAC, C.PAPER_MASK_BRIGHT_CLOSE
         )
+        if secondary is not None:
+            _x, _y, bw, bh = _largest_bbox(secondary)
+            if bw <= 0.85 * gray.shape[1] and bh >= 0.65 * gray.shape[0]:
+                return secondary
     return None
 
 
@@ -614,7 +626,13 @@ def prepare(gray: np.ndarray, target_line_height: float | None = None) -> Prepar
     # 5. Closing 2x2 ringan: menyambung celah 1 px pada goresan thermal pudar.
     binary = _close_2x2(binary)
 
-    return Prepared(gray=base, binary=binary, scale=scale * orig_scale, skew=angle)
+    return Prepared(
+        gray=base,
+        binary=binary,
+        scale=scale * orig_scale,
+        skew=angle,
+        char_height=height * scale,
+    )
 
 
 def _largest_bbox(mask: np.ndarray) -> tuple[int, int, int, int]:

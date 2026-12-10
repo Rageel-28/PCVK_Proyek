@@ -46,22 +46,47 @@ List<List<int>> runsOf(List<bool> mask) {
 ///
 /// Buang pencilan jauh dengan patokan persentil ke-75, lalu ambil median
 /// separuh bawah dari sisanya.
-double referenceHeight(List<int> heights) {
+double referenceHeight(List<int> heights, {double? charHeight}) {
   if (heights.isEmpty) return 0.0;
   final List<int> sorted = List<int>.from(heights)..sort();
   final double high = _percentile(sorted, 75);
   if (high <= 0) return 0.0;
 
-  // Ambang bawah 0.38 * p75 membuang garis pemisah tipis (~8-15 px) tanpa
-  // ikut membuang baris tunggal (~45-55 px) ketika >= 40% pita tergabung
-  // ganda (~105-130 px) menyeret p75 ke klaster 2x.
   final List<int> kept = sorted
-      .where((int h) => h >= 0.38 * high && h <= 1.5 * high)
+      .where((int h) => h >= 0.37 * high && h <= 1.5 * high)
       .toList();
-  if (kept.isEmpty) return high;
-  final double mid = _percentile(kept, 50);
-  final List<int> lower = kept.where((int h) => h <= mid).toList();
-  return _percentile(lower, 50);
+  double ref;
+  if (kept.isEmpty) {
+    ref = high;
+  } else {
+    final double mid = _percentile(kept, 50);
+    final List<int> lower = kept.where((int h) => h <= mid).toList();
+    ref = _percentile(lower, 50);
+  }
+
+  // Hanya aktif pada halaman multi-baris (bukan crop baris tunggal) ketika
+  // ref terseret ke klaster pita tergabung 2x-3x (> 1.75 * charHeight):
+  // hitung ulang dengan batas bawah dibatasi 0.75 * charHeight agar baris
+  // tunggal (~47-54 px) tidak ikut dibuang oleh 0.37 * p75 (~58 px).
+  if (heights.length >= 4 &&
+      charHeight != null &&
+      charHeight > 0 &&
+      ref > 1.75 * charHeight) {
+    final double floor =
+        0.75 * charHeight < 0.37 * high ? 0.75 * charHeight : 0.37 * high;
+    final List<int> kept2 = sorted
+        .where((int h) => h >= floor && h <= 1.5 * high)
+        .toList();
+    if (kept2.isNotEmpty) {
+      final double mid2 = _percentile(kept2, 50);
+      final List<int> lower2 = kept2.where((int h) => h <= mid2).toList();
+      ref = _percentile(lower2, 50);
+    }
+    if (ref > 1.75 * charHeight) {
+      ref = 1.35 * charHeight;
+    }
+  }
+  return ref;
 }
 
 double _percentile(List<int> sorted, double p) {
@@ -136,6 +161,7 @@ List<LineBox> detectLines(
   BinaryImage binary, {
   int? minInk,
   int? minHeight,
+  double? charHeight,
 }) {
   if (binary.width == 0 || binary.height == 0) return <LineBox>[];
   if (!binary.hasInk) return <LineBox>[];
@@ -186,7 +212,7 @@ List<LineBox> detectLines(
   final List<int> heights = raw.map((LineBox b) => b.height).toList();
   final List<int> sorted = List<int>.from(heights)..sort();
   final double medianHeight = _percentile(sorted, 50);
-  final double reference = referenceHeight(heights);
+  final double reference = referenceHeight(heights, charHeight: charHeight);
 
   List<LineBox> bands = splitTallBands(raw, profile, reference);
   bands = _mergeClose(

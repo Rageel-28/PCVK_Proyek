@@ -218,4 +218,99 @@ void main() {
     expect(p.discountTotal, 11900);
     expect(p.total, 49300);
   });
+
+  test('harga dalam kurung (Rp XX.XXX) -> GRP/IRP XX.XXX0 dan NO TRANSAKSI tidak jadi item', () {
+    final ParsedReceipt p = parser.parse(_raw(<String>[
+      '..ISCOK .CO...',
+      'INDOMARET',
+      'JL H.R. RASUNA SARI KAV. X-2.',
+      'JAKARTA SEIATAN',
+      'TG1.. 25-10/2023  18..35..40',
+      'NO TRANSAKSI..  7739921',
+      'KASIR SARI',
+      '1. INDOMIE GORENG 5S GRP  15.5000',
+      '2. SARI ROTI COKLAT IRP  6.8000',
+      '3. AQUA 600M1 GRP  3.2000',
+      '. 4. TELUR AYAM 1KG GRP  28.9000',
+      '.-. 5. SABUN LIFEBUOY GRP  18.7500',
+      '6. UITRA MIIK COKLAT 1L GRP 19.9000...-.',
+      'SUB TOTAL.. RO 93.050 I-',
+      'PPN 11%.. RO  10.235',
+      'TOTAL Rp  103.285',
+      '-..2 TRIMMAI.. PRD  110.000',
+      '-... KEMBATIAN.. RO  6.715',
+      'TERIMA KASIH',
+      'NPWP.. 01.234.567.8-091.000',
+    ]));
+
+    expect(p.store, 'Indomaret');
+    expect(p.date, isNotNull);
+    expect(p.date!.year, 2023);
+    expect(p.date!.month, 10);
+    expect(p.date!.day, 25);
+    expect(p.items, hasLength(6));
+    expect(
+      p.items.map((ParsedItem i) => i.name).toList(),
+      <String>[
+        'INDOMIE GORENG 5S',
+        'SARI ROTI COKLAT',
+        'AQUA 600M1',
+        'TELUR AYAM 1KG',
+        'SABUN LIFEBUOY',
+        'UITRA MIIK COKLAT 1L',
+      ],
+    );
+    expect(
+      p.items.map((ParsedItem i) => i.lineTotal).toList(),
+      <int>[15500, 6800, 3200, 28900, 18750, 19900],
+    );
+    expect(p.itemsTotal, 93050);
+    expect(p.total, 103285);
+  });
+
+  test('sub-baris 1 x Rp / 2XRD / 1 XRP dan SOOBTOTAL/SUSTOTAL tidak jadi item', () {
+    final ParsedReceipt p = parser.parse(_raw(<String>[
+      'JL MEIATI L. 12A. JAKARTA.I',
+      'A0. TRANS.. 1234567890 I I',
+      'KASIR BULDI SANTOSO. I',
+      '1. IROOPMIE GORENG SPC',
+      '1 XRD3.200',
+      '2. TEH BOTOO SOTO ROTAK',
+      '- 2XRD4.500 -RO 9.0MM',
+      '.... 3. INDOMARET AIR MINERALE 600M1-',
+      '0 1 X RD  3.500',
+      'I 4. ROTI IN-DMNARET COKLAT',
+      'I 1 X Rp 8.000 1 X RO  16.500',
+      '6. CHITATO SAPI PANGGANG-',
+      '1 XRP 12.500--- 1 X RO  12.500',
+      'SOOTOTAL.. RO  52.700',
+      'PPN 11%.. RO  5.270',
+      'TOTAL Rp -  57.970',
+      'TUNAI RD  100.000',
+      'KEMBALI RD  42.030',
+      'OONO.O.INDOMIARET.CKD.IKI....',
+    ]));
+
+    expect(p.store, 'Indomaret');
+    expect(p.total, 57970);
+    expect(p.items, hasLength(5));
+    expect(
+      p.items.map((ParsedItem i) => i.name).toList(),
+      <String>[
+        'IROOPMIE GORENG SPC',
+        'TEH BOTOO SOTO ROTAK',
+        'INDOMARET AIR MINERALE 600M1',
+        'ROTI IN-DMNARET COKLAT',
+        'CHITATO SAPI PANGGANG',
+      ],
+    );
+    expect(
+      p.items.map((ParsedItem i) => i.lineTotal).toList(),
+      <int>[3200, 9000, 3500, 16500, 12500],
+    );
+    expect(p.items[1].qty, 2);
+    expect(p.items[1].price, 4500);
+    expect(p.items.any((ParsedItem i) => i.name.contains('SOOBTOTAL')), isFalse);
+    expect(p.items.any((ParsedItem i) => i.name.contains('TRANS')), isFalse);
+  });
 }

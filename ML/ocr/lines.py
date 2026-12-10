@@ -86,7 +86,9 @@ def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
     return out
 
 
-def _reference_height(heights: np.ndarray) -> float:
+def _reference_height(
+    heights: np.ndarray, char_height: float | None = None
+) -> float:
     """Tinggi baris teks acuan, tahan terhadap garis dan pita tergabung.
 
     Dua pengganggu harus dibuang bersamaan:
@@ -95,25 +97,40 @@ def _reference_height(heights: np.ndarray) -> float:
       dihitung, median turun drastis (terukur 9 px padahal teksnya 45 px),
       lalu semua baris teks dianggap "terlalu tinggi" dan dipecah menjadi
       tiga bagian.
-    - **Pita yang sudah tergabung** (dua baris menyatu) tingginya dua kali
-      lipat. Kalau ikut dihitung, tidak ada yang dianggap terlalu tinggi.
-
-    Karena itu penyaringan dilakukan dua tahap: buang dulu pencilan jauh
-    memakai persentil ke-75 sebagai patokan, lalu ambil median separuh bawah
-    dari sisanya.
+    - **Pita yang sudah tergabung** (dua/tiga baris menyatu) tingginya 2-3x
+      lipat. Bila ``p75`` terseret ke klaster 3x (~155 px), batas bawah
+      ``0.37 * p75`` ikut melonjak (~57 px) dan membuang baris teks tunggal
+      (~47-54 px). Membatasi batas bawah dengan ``0.75 * char_height`` menjaga
+      garis tipis tetap dibuang sementara baris tunggal selalu dipertahankan.
     """
     if heights.size == 0:
         return 0.0
     high = float(np.percentile(heights, 75))
     if high <= 0:
         return 0.0
-    # Ambang bawah 0.38 * p75 membuang garis pemisah tipis (~8-15 px vs teks ~50 px)
-    # tanpa ikut membuang baris tunggal (~45-55 px) ketika >= 40% pita tergabung
-    # ganda (~105-130 px) menyeret p75 ke klaster 2x.
-    kept = heights[(heights >= 0.38 * high) & (heights <= 1.5 * high)]
-    if kept.size == 0:
-        return high
-    return float(np.median(kept[kept <= np.median(kept)]))
+    kept = heights[(heights >= 0.37 * high) & (heights <= 1.5 * high)]
+    ref = (
+        float(np.median(kept[kept <= np.median(kept)]))
+        if kept.size > 0
+        else high
+    )
+    # Hanya aktif pada halaman multi-baris (bukan crop baris tunggal) ketika
+    # ref terseret ke klaster pita tergabung 2x-3x (> 1.75 * char_height):
+    # hitung ulang dengan batas bawah dibatasi 0.75 * char_height agar baris
+    # tunggal (~47-54 px) tidak ikut dibuang oleh 0.37 * p75 (~58 px).
+    if (
+        heights.size >= 4
+        and char_height is not None
+        and char_height > 0
+        and ref > 1.75 * char_height
+    ):
+        floor = min(0.37 * high, 0.75 * char_height)
+        kept2 = heights[(heights >= floor) & (heights <= 1.5 * high)]
+        if kept2.size > 0:
+            ref = float(np.median(kept2[kept2 <= np.median(kept2)]))
+        if ref > 1.75 * char_height:
+            ref = 1.35 * char_height
+    return ref
 
 
 def split_tall_bands(
@@ -160,6 +177,7 @@ def detect_lines(
     binary: np.ndarray,
     min_ink: int | None = None,
     min_height: int | None = None,
+    char_height: float | None = None,
 ) -> list[LineBox]:
     """Deteksi pita baris teks.
 
@@ -219,7 +237,7 @@ def detect_lines(
 
     heights_arr = np.asarray([b.height for b in raw], dtype=np.float64)
     median_height = float(np.median(heights_arr))
-    reference_height = _reference_height(heights_arr)
+    reference_height = _reference_height(heights_arr, char_height=char_height)
     bands = split_tall_bands(raw, profile, reference_height)
 
     # Gabung pita yang terpisah sangat dekat (masih satu baris).

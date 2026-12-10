@@ -21,12 +21,14 @@ class Prepared {
     required this.binary,
     required this.scale,
     this.skew = 0.0,
+    this.charHeight = 0.0,
   });
 
   final GrayImage gray;
   final BinaryImage binary;
   final double scale;
   final double skew;
+  final double charHeight;
 }
 
 // ---------------------------------------------------------------------------
@@ -873,17 +875,26 @@ _PaperRegion? _extractPaperBlob(GrayImage gray, double threshold, int closeKerne
     }
   }
 
-  bool touches(bool Function(int, int) test) {
-    for (int i = 0; i < w * h; i++) {
-      if (mask.data[i] != 0 && test(i % w, i ~/ w)) return true;
-    }
-    return false;
+  // Anggap menyentuh tepi hanya bila >= 10% panjang tepi tsb tertutup kertas,
+  // supaya ujung sudut kecil tidak membuang masker kertas tahap 1 yang bersih.
+  int topHits = 0;
+  int bottomHits = 0;
+  for (int x = 0; x < w; x++) {
+    if (mask.data[x] != 0) topHits++;
+    if (mask.data[(h - 1) * w + x] != 0) bottomHits++;
   }
+  int leftHits = 0;
+  int rightHits = 0;
+  for (int y = 0; y < h; y++) {
+    if (mask.data[y * w] != 0) leftHits++;
+    if (mask.data[y * w + w - 1] != 0) rightHits++;
+  }
+  const double edgeMin = 0.10;
   final bool touchesAll =
-      touches((x, y) => y == 0) &&
-      touches((x, y) => y == h - 1) &&
-      touches((x, y) => x == 0) &&
-      touches((x, y) => x == w - 1);
+      topHits / w >= edgeMin &&
+      bottomHits / w >= edgeMin &&
+      leftHits / h >= edgeMin &&
+      rightHits / h >= edgeMin;
   if (touchesAll) return null;
 
   return _PaperRegion(mask, left, top, right, bottom, bestArea);
@@ -911,11 +922,16 @@ _PaperRegion? _paperMask(GrayImage gray) {
     if (gray.data[i] < darkThr) darkCount++;
   }
   if (darkCount / gray.length >= P.paperMaskDarkMinRatio) {
-    return _extractPaperBlob(
+    final _PaperRegion? secondary = _extractPaperBlob(
       gray,
       p95 * P.paperMaskBrightFrac,
       P.paperMaskBrightClose,
     );
+    if (secondary != null &&
+        (secondary.right - secondary.left) <= 0.85 * w &&
+        (secondary.bottom - secondary.top) >= 0.65 * h) {
+      return secondary;
+    }
   }
   return null;
 }
@@ -1204,6 +1220,7 @@ Prepared prepare(GrayImage gray, {double targetLineHeight = P.targetLineHeight})
     binary: binary,
     scale: scale * origScale,
     skew: angle,
+    charHeight: height * scale,
   );
 }
 

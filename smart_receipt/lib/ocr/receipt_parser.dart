@@ -214,7 +214,8 @@ class ReceiptParser {
     r'voucher|poin|point|saldo|sisa|bayar|pembayaran|total|subtotal|'
     r'sub\s*total|jumlah|tagihan|grand\s*total|terima\s*kasih|terimakasih|'
     r'npwp|harga\s*jual|anda\s*hemat|'
-    r'kasir|npk|struk|nota|invoice|kwitansi|tanggal|jam|waktu|telp|tel|'
+    r'kasir|npk|struk|nota|invoice|kwitansi|faktur|receipt|transaksi|trans|trx|'
+    r'tanggal|jam|waktu|telp|tel|'
     r'fax|phone|jl\.?|jalan|persero|layanan|konsumen|call|sms|email|www)\b',
     caseSensitive: false,
   );
@@ -291,8 +292,11 @@ class ReceiptParser {
     if (t.isEmpty) {
       return null;
     }
-    // Drop trailing punctuation left behind by OCR, e.g. "7.000," or "-4.800.".
+    // Drop trailing punctuation left behind by OCR, e.g. "7.000,", "-4.800.",
+    // "12.500---", or line-end noise "19.9000...-.".
     t = t.replaceAll(RegExp(r'[,:;]+$'), '');
+    t = t.replaceAll(RegExp(r'\.{2,}[\-.,:;]*$'), '');
+    t = t.replaceAll(RegExp(r'\-{2,}$'), '');
     t = t.replaceAll(RegExp(r'(?<=[.,]\d{3})\.+$'), '');
     // Strip `Rp` prefix, termasuk salah baca huruf kecil `p` -> `O`/`0`/`D`
     // pada `Rp38.000` -> `RO38.000` (hanya bila langsung diikuti digit).
@@ -334,6 +338,16 @@ class ReceiptParser {
   /// as a plain integer. Returns `null` when the token is not a mangled amount
   /// (so clean numbers and phone numbers are left to the normal path).
   int? _recoverMangledAmount(String t) {
+    // Harga di dalam tanda kurung `(Rp 15.500)` kehilangan `)` pada OCR 42-kelas
+    // dan terbaca sebagai `0` tambahan (`15.5000`, `18.7500`, `19.9000`).
+    // Karena nominal rupiah ribuan selalu tepat 3 digit sesudah pemisah,
+    // bentuk `\d{1,3}[.,]\d{2}00` adalah harga ribuan + `)` -> `0`.
+    final RegExpMatch? parenZero =
+        RegExp(r'^(\d{1,3})[.,](\d{2}0)[0O]$').firstMatch(t);
+    if (parenZero != null) {
+      return int.tryParse('${parenZero.group(1)}${parenZero.group(2)}');
+    }
+
     if (t.length < 4 || t.length > 7) {
       return null;
     }
@@ -779,12 +793,89 @@ class ReceiptParser {
     return null;
   }
 
+  /// Format nominal bulat dengan pemisah ribuan titik (`12500` -> `12.500`)
+  /// agar hasil normalisasi tidak terlihat seperti kode pos 5-digit di ujung
+  /// baris (`_postalCode`).
+  static String _formatThousands(int value) {
+    final String digits = value.abs().toString();
+    if (digits.length <= 3) return value < 0 ? '-$digits' : digits;
+    final StringBuffer buf = StringBuffer();
+    for (int i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) {
+        buf.write('.');
+      }
+      buf.write(digits[i]);
+    }
+    return value < 0 ? '-$buf' : buf.toString();
+  }
+
+  /// Normalisasi sub-baris bertumpuk berformat `qty x Rp harga [qty x Rp total]`,
+  /// termasuk salah baca OCR pada `x`/`Rp` (mis. `1 X Rp 8.000 0 A.-.-.---`,
+  /// `1 XRP 12.500--- 1 X RO 12.500`, `1 XRD3.200`, `- 2XRD4.500 -RO 9.0MM`,
+  /// `- 1 N RD 3.500`, `- -1 IRD 8.000 1 X RO16.500`).
+  String? _normalizeQtyRpStackedRow(String text) {
+    final String s = text
+        .replaceFirst(RegExp(r'^(?:[\s\-.,:;|]+|[Il|0O]\s+)+'), '')
+        .trim();
+    if (s.isEmpty) return null;
+
+    // Harus diawali qty + pengali + penanda mata uang Rp/RO/RD/XRP/XRD/IRD.
+    // Baris tanpa Rp (mis. `2 x 12.000 24.000`) dibiarkan ke jalur biasa.
+    final RegExpMatch? head = RegExp(
+      r'^([1-9]\d?)\s*(?:[xX*@N]\s*[rR][pP0OoDdAa89]\.?|[xX*@IA][rR][pP0OoDdAa89]\.?)',
+    ).firstMatch(s);
+    if (head == null) return null;
+
+    final int? qty = int.tryParse(head.group(1)!);
+    if (qty == null || qty <= 0 || qty > 99) return null;
+
+    final String rest = s.substring(head.end);
+    final List<String> words = rest
+        .split(RegExp(r'[^A-Za-z0-9.,\-]+'))
+        .where((String w) => w.isNotEmpty)
+        .toList();
+    final RegExp currencyOrMult = RegExp(
+      r'^(?:[xX*@N]|[xX*@IA]?[rR][pP0OoDdAa89]\.?)$',
+    );
+    for (final String w in words) {
+      if (currencyOrMult.hasMatch(w)) continue;
+      if (RegExp(r'^[A-Za-z]{3,}$').hasMatch(w)) {
+        return null;
+      }
+    }
+
+    final String norm = s.replaceAllMapped(
+      RegExp(r'([A-Za-z])(\d{1,3}[.,]\d{3})'),
+      (Match m) => '${m.group(1)} ${m.group(2)}',
+    );
+    final List<String> toks = _joinSplitAmounts(
+      norm.split(RegExp(r'\s+')).where((String t) => t.isNotEmpty).toList(),
+    );
+    final List<int> amounts = <int>[];
+    for (final String tok in toks) {
+      final String cleaned = tok.replaceAll(RegExp(r'\-+$'), '');
+      final int? v = amountValue(cleaned);
+      if (v != null && v.abs() >= 100) {
+        amounts.add(v.abs());
+      }
+    }
+    if (amounts.isEmpty) return null;
+    if (amounts.length == 1) {
+      return '$qty x ${_formatThousands(amounts.first)}';
+    }
+    return '$qty x ${_formatThousands(amounts.first)} '
+        '${_formatThousands(amounts.last)}';
+  }
+
   /// True bila baris adalah sub-baris kuantitas+harga bertumpuk
   /// (mis. `1x 8.000 8.000`, `TX 9.0.0 9.000`, `1K 10.000 10.CIUD`,
   /// `IN 5.000 5.000`, `15 5.0XD 5.000`, `TO 10.GUD0 10.0IND`, `TO 4.0IN 4.00`).
   /// Mengembalikan versi rapi (`1 x 8000 8000` atau `1 x 10000`) bila cocok,
   /// else `null`.
   String? _normalizeStackedQtyRow(String text) {
+    final String? qtyRp = _normalizeQtyRpStackedRow(text);
+    if (qtyRp != null) return qtyRp;
+
     final List<String> tokens = _joinSplitAmounts(
       text.split(RegExp(r'\s+')).where((String t) => t.isNotEmpty).toList(),
     );
@@ -823,7 +914,8 @@ class ReceiptParser {
       final bool prefixMatches = thousands >= 1 &&
           unparsed.any((String u) => u.startsWith('$thousands.'));
       if (!prefixMatches) return null;
-      return '1 x ${amounts.first} ${amounts.first}';
+      final String fmt = _formatThousands(amounts.first);
+      return '1 x $fmt $fmt';
     }
     // Bila kedua kolom harga punya awalan ribuan identik tetapi nol di
     // belakangnya rusak OCR (mis. `TO 10.GUD0 10.0IND` atau `TO 4.0IN 4.00`),
@@ -845,13 +937,13 @@ class ReceiptParser {
       }
       if (prefixes.length >= 2 &&
           prefixes.every((int p) => p == prefixes.first)) {
-        final int recovered = prefixes.first * 1000;
-        return '$qty x $recovered $recovered';
+        final String fmt = _formatThousands(prefixes.first * 1000);
+        return '$qty x $fmt $fmt';
       }
     }
     if (amounts.isEmpty) return null;
     if (amounts.length == 1) {
-      return '$qty x ${amounts.first}';
+      return '$qty x ${_formatThousands(amounts.first)}';
     }
     int unit = amounts.first;
     final int lineTotal = amounts.last;
@@ -862,7 +954,7 @@ class ReceiptParser {
         (unit - lineTotal).abs() < 1000) {
       unit = lineTotal;
     }
-    return '$qty x $unit $lineTotal';
+    return '$qty x ${_formatThousands(unit)} ${_formatThousands(lineTotal)}';
   }
 
   /// True when every non-multiplier token on the row is an amount (clean or
@@ -1066,6 +1158,22 @@ class ReceiptParser {
       tokens.removeLast();
     }
 
+    // Harga dalam kurung `(Rp 10.235)` sering dibaca OCR 42-kelas menjadi
+    // `GRP 10.2350` / `IRP 10.235D` karena `(` -> G/I/C/L dan `)` -> 0/O/D/J.
+    // Bila token tepat di kiri nominal adalah penanda `(Rp` rusak tsb, buang
+    // karakter kurung tutup yang menempel di ujung angka.
+    if (tokens.length >= 2 &&
+        RegExp(r'^[gcil(\[]rp\.?$', caseSensitive: false)
+            .hasMatch(tokens[tokens.length - 2])) {
+      final String cleanedLast =
+          tokens.last.replaceAll(RegExp(r'\.{2,}[\-.,:;]*$'), '');
+      final RegExpMatch? m =
+          RegExp(r'^(\d{1,3}[.,]\d{3})[0ODJ]$').firstMatch(cleanedLast);
+      if (m != null) {
+        tokens[tokens.length - 1] = m.group(1)!;
+      }
+    }
+
     // Bila token paling kanan adalah nominal rusak OCR (mis. `22.96.0`,
     // `19.0GAO`) tepat sesudah harga valid di kolom sebelah kirinya
     // (`1 22.900`, `1 19.000`), buang token rusak tsb agar pemindaian dari
@@ -1179,7 +1287,10 @@ class ReceiptParser {
         .where((String t) => t.trim().isNotEmpty)
         .toList();
     while (nameTokens.isNotEmpty &&
-        nameTokens.last.toLowerCase().replaceAll('.', '') == 'rp') {
+        RegExp(
+          r'^(?:[gcil(\[]?rp)\.?$',
+          caseSensitive: false,
+        ).hasMatch(nameTokens.last)) {
       nameTokens.removeLast();
     }
 
@@ -1602,7 +1713,7 @@ class ReceiptParser {
     const List<String> keys = <String>[
       'DPP', 'PPN', 'PAJAK', 'TAX', 'TUNAI', 'CASH', 'DEBIT', 'KREDIT',
       'QRIS', 'GOPAY', 'SHOPEEPAY', 'KEMBALI', 'DISKON', 'POTONGAN',
-      'PEMBULATAN', 'STORE', 'KASIR',
+      'PEMBULATAN', 'SUBTOTAL', 'STORE', 'KASIR',
     ];
     for (final String k in keys) {
       if (label == k) {
@@ -1651,7 +1762,7 @@ class ReceiptParser {
     const List<String> keys = <String>[
       'DPP', 'PPN', 'PAJAK', 'TAX', 'TUNAI', 'CASH', 'DEBIT', 'KREDIT',
       'QRIS', 'GOPAY', 'OVO', 'DANA', 'SHOPEEPAY', 'KEMBALI', 'KEMBALIAN',
-      'PEMBULATAN', 'JUMLAH', 'TAGIHAN',
+      'PEMBULATAN', 'SUBTOTAL', 'JUMLAH', 'TAGIHAN',
     ];
     for (final String k in keys) {
       if (label == k) {
@@ -1927,6 +2038,8 @@ class ReceiptParser {
   String _cleanName(String s) {
     return s
         .replaceAll(RegExp(r'[\s.\-:*]+$'), '')
+        .replaceAll(RegExp(r'^\s*[.\-,:;|]+\s*'), '')
+        .replaceFirst(RegExp(r'^[Il|0O]\s+(?=\d+[.)]\s)'), '')
         .replaceAll(RegExp(r'^\s*\d+[.)]\s*'), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
@@ -1950,7 +2063,7 @@ class ReceiptParser {
   /// `yyyy-mm-dd`. Tolerates stray spaces around separators (`13/09/ 2026`)
   /// and uses `(?!\d)` so it does not fire inside an NPWP.
   static final RegExp _dateCandidate = RegExp(
-    r'(?<!\d)(\d{1,4})\s*([/\-.])\s*(\d{1,2})\s*\2\s*(\d{1,4})(?!\d)',
+    r'(?<!\d)(\d{1,4})\s*([/\-.])\s*(\d{1,2})\s*([/\-.])\s*(\d{1,4})(?!\d)',
   );
 
   static final RegExp _dateNoise = RegExp(
@@ -1999,8 +2112,15 @@ class ReceiptParser {
   _DateParts? _parseDateCandidate(String text) {
     for (final RegExpMatch m in _dateCandidate.allMatches(text)) {
       final int a = int.parse(m.group(1)!);
-      final int c = int.parse(m.group(4)!);
-      final String sep = m.group(2)!;
+      final String sep1 = m.group(2)!;
+      final String sep2 = m.group(4)!;
+      final int c = int.parse(m.group(5)!);
+
+      // Titik hanya boleh berpasangan dengan titik; `/` dan `-` boleh campur
+      // karena OCR sering menukar keduanya (mis. `25-10/2023`).
+      if ((sep1 == '.') != (sep2 == '.')) {
+        continue;
+      }
 
       int day;
       int month;
@@ -2027,13 +2147,13 @@ class ReceiptParser {
 
       // Dotted dates are common (`14.09.16`), but a dotted number is also how
       // amounts are written, so only accept shapes that cannot be an amount.
-      if (sep == '.') {
+      if (sep1 == '.') {
         final bool isDmy = m.group(1)!.length <= 2 &&
             m.group(3)!.length == 2 &&
-            (m.group(4)!.length == 2 || m.group(4)!.length == 4);
+            (m.group(5)!.length == 2 || m.group(5)!.length == 4);
         final bool isYmd = m.group(1)!.length == 4 &&
             m.group(3)!.length == 2 &&
-            m.group(4)!.length == 2;
+            m.group(5)!.length == 2;
         if (!isDmy && !isYmd) {
           continue;
         }
