@@ -213,6 +213,9 @@ void main() {
       p.items.map((ParsedItem i) => i.lineTotal).toList(),
       <int>[15900, 3400, 22900, 19000],
     );
+    expect(p.items[1].name, 'SAORI S L.HTA23');
     expect(p.itemsTotal, 61200);
+    expect(p.discountTotal, 11900);
+    expect(p.total, 49300);
   });
 }

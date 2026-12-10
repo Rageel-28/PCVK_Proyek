@@ -291,8 +291,9 @@ class ReceiptParser {
     if (t.isEmpty) {
       return null;
     }
-    // Drop trailing punctuation left behind by OCR, e.g. "7.000,".
+    // Drop trailing punctuation left behind by OCR, e.g. "7.000," or "-4.800.".
     t = t.replaceAll(RegExp(r'[,:;]+$'), '');
+    t = t.replaceAll(RegExp(r'(?<=[.,]\d{3})\.+$'), '');
     // Strip `Rp` prefix, termasuk salah baca huruf kecil `p` -> `O`/`0`/`D`
     // pada `Rp38.000` -> `RO38.000` (hanya bila langsung diikuti digit).
     t = t.replaceAll(RegExp(r'^r[p0od89]\.?(?=\s*\d)', caseSensitive: false), '').trim();
@@ -564,7 +565,7 @@ class ReceiptParser {
     if (printedTotal != null) {
       total = printedTotal;
     } else {
-      total = itemsTotal;
+      total = itemsTotal > discounts ? itemsTotal - discounts : itemsTotal;
       if (items.isNotEmpty) {
         warnings.add('Baris TOTAL tidak terbaca; total dihitung dari item.');
       }
@@ -1080,6 +1081,30 @@ class ReceiptParser {
             amountValue(tokens[tokens.length - 3]) != null;
         if (sameThousands || hasQtyBefore) {
           tokens.removeLast();
+        }
+      }
+    }
+
+    // Bila kolom harga satuan di tengah rusak OCR (mis. `1 3.4450. 3.400`,
+    // `1 3.400G 3.400`), sementara qty di kirinya dan total baris di kanannya
+    // valid serta awalan ribuannya cocok, buang token rusak tsb agar tidak
+    // ikut masuk ke nama produk dan qty tetap terbaca.
+    if (tokens.length >= 3 && amountValue(tokens[tokens.length - 2]) == null) {
+      final int? rightVal = amountValue(tokens.last);
+      final int? qtyVal = amountValue(tokens[tokens.length - 3]);
+      final RegExpMatch? mangledMid = RegExp(
+        r'^(\d{1,3})[.,][A-Za-z0-9.\-]{2,6}$',
+      ).firstMatch(tokens[tokens.length - 2]);
+      if (rightVal != null &&
+          rightVal >= 100 &&
+          qtyVal != null &&
+          qtyVal > 0 &&
+          qtyVal <= 99 &&
+          rightVal % qtyVal == 0 &&
+          mangledMid != null) {
+        final int? prefix = int.tryParse(mangledMid.group(1)!);
+        if (prefix != null && (rightVal ~/ qtyVal) ~/ 1000 == prefix) {
+          tokens.removeAt(tokens.length - 2);
         }
       }
     }
@@ -1684,19 +1709,64 @@ class ReceiptParser {
   /// Sum of all discount lines, as a positive number.
   int _extractDiscounts(List<_Row> rows) {
     int total = 0;
+    bool inSummary = false;
     for (int i = 0; i < rows.length; i++) {
       final _Row row = rows[i];
-      if (!_discountWords.hasMatch(row.text) ||
-          _totalWords.hasMatch(row.text) ||
+      if (!inSummary && _isSummaryRow(row.text)) {
+        inSummary = true;
+      }
+      if (_totalWords.hasMatch(row.text) ||
+          _hasTotalKeyword(row.text) ||
           _savingsSummary.hasMatch(row.text)) {
         continue;
       }
-      final int? value = _valueForLabel(rows, i);
-      if (value != null) {
-        total += value.abs();
+      if (_discountWords.hasMatch(row.text)) {
+        final int? value = _valueForLabel(rows, i);
+        if (value != null) {
+          total += value.abs();
+        }
+        continue;
+      }
+      // Diskon per-item di tengah daftar belanja yang label `Disc.`-nya rusak
+      // OCR (mis. `IT.SC. -4.800`, `D1.SC. -5.900`): satu nominal negatif
+      // bertanda `-` di depan atau `(...)` dengan nilai <= -100 dan label
+      // pendek.
+      if (!inSummary && !_isAddressLine(row.text)) {
+        final _RowParts parts = _splitRow(row);
+        if (parts.numbers.length == 1 &&
+            parts.numbers.first <= -100 &&
+            parts.name.length <= 12 &&
+            _hasLeadingNegativeToken(row.text)) {
+          total += parts.numbers.first.abs();
+        }
       }
     }
     return total;
+  }
+
+  /// True bila token angka paling kanan bertanda negatif di depan (`-4.800`)
+  /// atau dalam kurung (`(1,300)`), bukan tanda minus nyasar di belakang
+  /// (`15.900-`).
+  bool _hasLeadingNegativeToken(String text) {
+    final List<String> tokens = text
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((String t) => t.isNotEmpty)
+        .toList();
+    for (int i = tokens.length - 1; i >= 0; i--) {
+      final String t = tokens[i];
+      if (amountValue(t) != null) {
+        final String stripped = t
+            .replaceAll(RegExp(r'^r[p0od89]\.?', caseSensitive: false), '')
+            .trim();
+        return stripped.startsWith('-') ||
+            (stripped.startsWith('(') && stripped.endsWith(')'));
+      }
+      if (!RegExp(r'^[I|l/\\.,\-]+$').hasMatch(t)) {
+        break;
+      }
+    }
+    return false;
   }
 
   /// The amount belonging to a label row: the right-most number on the row, or
