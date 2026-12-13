@@ -1,22 +1,168 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../navigation/app_route.dart';
 import '../theme/app_colors.dart';
-import '../navigation/app_nav.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/receipt_photo_preview.dart';
+import '../data/receipt_adapter.dart';
 import '../models/models.dart';
+import '../models/receipt_model.dart' as db;
+import '../providers/receipt_provider.dart';
 import '../services/receipt_image_store.dart';
-import '../theme/theme_controller.dart';
+import '../theme/currency_controller.dart';
+import 'review_transaction.dart';
 
 /// Screen 8 - Transaction Detail.
-class TransactionDetailScreen extends StatelessWidget {
+class TransactionDetailScreen extends StatefulWidget {
   const TransactionDetailScreen({super.key, required this.transaction});
 
   final Transaction transaction;
 
   @override
+  State<TransactionDetailScreen> createState() =>
+      _TransactionDetailScreenState();
+}
+
+class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
+  /// Kept in state so the screen can show the edited values after the review
+  /// screen returns; the constructor argument is only the entry point.
+  late Transaction _transaction = widget.transaction;
+
+  /// Opens the shared review screen in edit mode, then reloads this receipt.
+  ///
+  /// The stored row is re-read from the provider instead of patching the local
+  /// copy: the edit screen can add and remove items, so the totals have to come
+  /// from one place.
+  Future<void> _edit() async {
+    final int? receiptId = _transaction.receiptId;
+    if (receiptId == null) {
+      return;
+    }
+
+    final ReceiptProvider provider = context.read<ReceiptProvider>();
+    final db.Receipt? receipt =
+        await provider.getReceiptWithTransactions(receiptId);
+    if (!mounted) {
+      return;
+    }
+    if (receipt == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Transaksi tidak ditemukan.')),
+      );
+      return;
+    }
+
+    final bool? saved = await Navigator.push<bool>(
+      context,
+      appRoute(
+        ReviewTransactionScreen.edit(
+          receipt: receipt,
+          categoryName: provider.categoryNameFor,
+        ),
+      ),
+    );
+    if (saved != true || !mounted) {
+      return;
+    }
+
+    final db.Receipt? refreshed =
+        await provider.getReceiptWithTransactions(receiptId);
+    if (!mounted) {
+      return;
+    }
+    if (refreshed != null) {
+      setState(() {
+        _transaction = toUiTransaction(refreshed, provider.categoryNameFor);
+      });
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Perubahan transaksi disimpan.')),
+    );
+  }
+
+  /// Deletes the receipt, its items and its stored photo, then leaves the
+  /// screen.
+  ///
+  /// Nothing here is recoverable, so the confirmation dialog names the store and
+  /// amount: the two details that tell the user they picked the right row.
+  Future<void> _delete() async {
+    final int? receiptId = _transaction.receiptId;
+    if (receiptId == null) {
+      return;
+    }
+
+    final bool confirmed = await _confirmDelete() ?? false;
+    if (!confirmed || !mounted) {
+      return;
+    }
+
+    final ReceiptProvider provider = context.read<ReceiptProvider>();
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final NavigatorState navigator = Navigator.of(context);
+
+    try {
+      await provider.deleteReceipt(receiptId);
+    } catch (error) {
+      // A failed delete must leave the user on the screen with the receipt
+      // still listed, not on a stale detail page.
+      messenger.showSnackBar(
+        SnackBar(content: Text('Gagal menghapus transaksi: $error')),
+      );
+      return;
+    }
+
+    navigator.pop();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Transaksi ${_transaction.store} dihapus.'),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  Future<bool?> _confirmDelete() {
+    final String currency = currencyController.symbol;
+    return showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: Text(
+          'Hapus transaksi?',
+          style: TextStyle(color: AppColors.textDark),
+        ),
+        content: Text(
+          '${_transaction.store} • ${rupiah(_transaction.total, symbol: currency)} akan dihapus '
+          'beserta item dan foto struknya. Tindakan ini tidak bisa dibatalkan.',
+          style: TextStyle(color: AppColors.textLabel, height: 1.45),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(
+              'Batal',
+              style: TextStyle(color: AppColors.textMuted),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(
+              'Hapus',
+              style: TextStyle(
+                color: AppColors.red,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    ThemeScope.watch(context);
+    final Transaction transaction = _transaction;
+    CurrencyScope.watch(context);
     return Scaffold(
       key: ValueKey<AppPalette>(AppColors.palette),
       backgroundColor: AppColors.bg,
@@ -24,15 +170,22 @@ class TransactionDetailScreen extends StatelessWidget {
         bottom: false,
         child: Column(
           children: <Widget>[
-            const AppStatusBar(),
             AppTopBar(
               title: 'Detail Transaksi',
               subtitle: transaction.id,
               onBack: () => Navigator.maybePop(context),
               actions: <Widget>[
-                CircleIconButton(icon: Icons.delete_outline, onTap: () {}),
-                const SizedBox(width: 10),
-                CircleIconButton(icon: Icons.edit_outlined, onTap: () {}),
+                if (transaction.receiptId != null) ...<Widget>[
+                  CircleIconButton(
+                    icon: Icons.delete_outline,
+                    onTap: _delete,
+                  ),
+                  const SizedBox(width: 10),
+                  CircleIconButton(
+                    icon: Icons.edit_outlined,
+                    onTap: _edit,
+                  ),
+                ],
               ],
             ),
             Expanded(
@@ -79,14 +232,6 @@ class TransactionDetailScreen extends StatelessWidget {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 8, 22, 22),
-              child: PrimaryButton(
-                label: 'Scan Struk Baru',
-                icon: Icons.photo_camera_outlined,
-                onPressed: () => openScan(context),
-              ),
-            ),
           ],
         ),
       ),
@@ -101,6 +246,7 @@ class _ReceiptHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String currency = CurrencyScope.watch(context).symbol;
     final List<Color>? bannerGradient = AppColors.spendBannerGradient;
     return Container(
       padding: const EdgeInsets.all(20),
@@ -172,7 +318,7 @@ class _ReceiptHeader extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            rupiah(transaction.total),
+            rupiah(transaction.total, symbol: currency),
             style: TextStyle(
               fontSize: 30,
               fontWeight: FontWeight.w800,
@@ -306,6 +452,7 @@ class _ItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String currency = CurrencyScope.watch(context).symbol;
     final Category c = categoryByName(item.category);
     return Column(
       children: <Widget>[
@@ -337,7 +484,7 @@ class _ItemRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${item.qty} × ${rupiah(item.price)} • ${item.category}',
+                      '${item.qty} × ${rupiah(item.price, symbol: currency)} • ${item.category}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
@@ -347,7 +494,7 @@ class _ItemRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                rupiah(item.subtotal),
+                rupiah(item.subtotal, symbol: currency),
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
@@ -370,6 +517,7 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String currency = CurrencyScope.watch(context).symbol;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -378,9 +526,7 @@ class _SummaryCard extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          _row('Subtotal', rupiah(transaction.total)),
-          const SizedBox(height: 12),
-          _row('Diskon', '-Rp0'),
+          _row('Subtotal', rupiah(transaction.total, symbol: currency)),
           const SizedBox(height: 12),
           _row('Kategori', '${transaction.categories.length} kategori'),
           Padding(
@@ -399,7 +545,7 @@ class _SummaryCard extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                rupiah(transaction.total),
+                rupiah(transaction.total, symbol: currency),
                 style: TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w800,

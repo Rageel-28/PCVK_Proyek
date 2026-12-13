@@ -1,7 +1,91 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
+
+
+/// Which local-contrast algorithm the pipeline applies.
+enum LocalContrastMode {
+  /// No local contrast stage.
+  none,
+
+  /// Tile-based mean/standard-deviation stretch (the pre-revision behaviour).
+  tiles,
+
+  /// Contrast-limited adaptive histogram equalisation.
+  clahe,
+}
+
+/// Per-stage switches for the on-device image pipeline.
+///
+/// The defaults are the full pipeline. [ImagePipelineConfig.legacy] turns every
+/// stage added in the revision off, so the ablation table in the report can be
+/// reproduced by flipping one stage at a time instead of editing code.
+class ImagePipelineConfig {
+  const ImagePipelineConfig({
+    this.denoise = true,
+    this.shadowRemoval = true,
+    this.localContrast = LocalContrastMode.clahe,
+    this.homography = true,
+    this.morphology = true,
+    this.deskewAfterCrop = true,
+    this.despeckle = true,
+  });
+
+  /// Median denoise, applied before sharpening.
+  final bool denoise;
+
+  /// Outlier-gated despeckle + small-blob cleanup on the binarised variant.
+  final bool despeckle;
+
+  /// Illumination flattening (divide each pixel by a blurred copy).
+  final bool shadowRemoval;
+
+  /// Local contrast algorithm; [LocalContrastMode.none] disables the stage.
+  final LocalContrastMode localContrast;
+
+  /// True four-corner projective correction instead of a bounding-box crop.
+  final bool homography;
+
+  /// Morphological open/close on the binarised variant.
+  final bool morphology;
+
+  /// Re-estimate skew on the cropped image instead of the whole frame.
+  final bool deskewAfterCrop;
+
+  /// Everything the revision added is disabled.
+  static const ImagePipelineConfig legacy = ImagePipelineConfig(
+    denoise: false,
+    shadowRemoval: false,
+    localContrast: LocalContrastMode.tiles,
+    homography: false,
+    morphology: false,
+    deskewAfterCrop: false,
+    despeckle: false,
+  );
+
+  /// Copy with selected stages overridden; used by the ablation harness.
+  ImagePipelineConfig copyWith({
+    bool? denoise,
+    bool? shadowRemoval,
+    LocalContrastMode? localContrast,
+    bool? homography,
+    bool? morphology,
+    bool? deskewAfterCrop,
+    bool? despeckle,
+  }) {
+    return ImagePipelineConfig(
+      denoise: denoise ?? this.denoise,
+      shadowRemoval: shadowRemoval ?? this.shadowRemoval,
+      localContrast: localContrast ?? this.localContrast,
+      homography: homography ?? this.homography,
+      morphology: morphology ?? this.morphology,
+      deskewAfterCrop: deskewAfterCrop ?? this.deskewAfterCrop,
+      despeckle: despeckle ?? this.despeckle,
+    );
+  }
+}
 
 /// Preprocessing result applied to a captured receipt image, plus the quality
 /// signals used to warn the user about problems that hurt OCR accuracy.
@@ -16,6 +100,11 @@ class ImageQualityReport {
     this.lowLight = false,
     this.blurry = false,
     this.rotated = false,
+    this.noiseScore = 0,
+    this.denoised = false,
+    this.shadowRemoved = false,
+    this.localContrast = LocalContrastMode.tiles,
+    this.geometryPath,
   });
 
   /// Mean luminance, 0 (black) .. 255 (white).
@@ -38,8 +127,44 @@ class ImageQualityReport {
   final bool blurry;
   final bool rotated;
 
+  /// High-pass noise estimate (robust sigma), 0 when not measured.
+  final double noiseScore;
+
+  /// True when the median denoise stage actually ran on this image.
+  final bool denoised;
+
+  /// True when uneven illumination was flattened.
+  final bool shadowRemoved;
+
+  /// Local contrast algorithm that was applied.
+  final LocalContrastMode localContrast;
+
+  /// Copy of the image with its original tones, written before any photometric
+  /// stage. Use this — not [preparedPath] — for paper/ink/corner detection:
+  /// shadow removal flattens exactly the paper-versus-background contrast those
+  /// detectors need. Dimensions match [preparedPath], so regions map 1:1.
+  ///
+  /// `null` when no photometric stage ran, in which case [preparedPath] is
+  /// already geometry-safe.
+  final String? geometryPath;
+
+  /// Image that geometry detectors should read.
+  String get detectionPath => geometryPath ?? preparedPath;
+
   /// True when at least one quality issue could degrade recognition.
   bool get hasIssue => lowLight || blurry || rotated;
+
+  /// Names of the enhancement stages that actually ran, for logging and for
+  /// the ablation report.
+  List<String> get appliedStages {
+    final List<String> out = <String>[];
+    if (lowLight) out.add('gamma');
+    if (shadowRemoved) out.add('shadow-removal');
+    if (denoised) out.add('median-denoise');
+    if (localContrast != LocalContrastMode.none) out.add('local-contrast');
+    if (blurry) out.add('unsharp-mask');
+    return out;
+  }
 
   /// Human readable issues for the UI.
   List<String> get issues {
@@ -64,7 +189,26 @@ const double kBlurThreshold = 45;
 /// Below this mean luminance we treat the capture as low-light.
 const double kLowLightThreshold = 82;
 
+/// High-pass noise sigma above which the median denoise stage runs.
+///
+/// The value is the robust sigma of the residual between the image and a
+/// radius-1 Gaussian, which attenuates real noise by roughly half. A clean
+/// thermal scan measures under 1; a noisy phone capture in low light measures
+/// well above this.
+const double kNoiseThreshold = 4.0;
+
+/// Illumination spread (p95 - p5 of the blurred luminance) above which shadow
+/// removal runs. A flat scan sits around 10-20; a receipt under a desk lamp
+/// with a hard shadow easily exceeds 60.
+const double kShadowSpreadThreshold = 40;
+
 class ImagePreprocessor {
+  ImagePreprocessor({this.config = const ImagePipelineConfig()});
+
+  /// Stage switches. Tests and the ablation harness override this; the app uses
+  /// the full pipeline.
+  final ImagePipelineConfig config;
+
   /// Longest edge used for OCR.
   ///
   /// A camera capture frames the receipt tightly, so its text is already large
@@ -73,6 +217,11 @@ class ImagePreprocessor {
   /// below what ML Kit reads reliably. 3000px keeps both cases legible while
   /// staying within a safe memory budget (~27 MB for the decoded bitmap).
   static const int _maxDimension = 3000;
+
+  /// If the image is smaller than this on its short edge it is upscaled, so
+  /// text that came from a screenshot or a distant gallery shot still has
+  /// enough pixels per character for the recognizer.
+  static const int _minShortEdge = 900;
 
   /// Crops to a region of interest and upscales it for a second OCR pass.
   ///
@@ -109,17 +258,28 @@ class ImagePreprocessor {
     );
 
     // The crop exists to give the recognizer more pixels per character, so it
-    // is scaled up to a comfortable size and never downscaled.
+    // is scaled up to a comfortable size and never downscaled — while still
+    // respecting `_maxDimension` on the long edge so a narrow 1-line fallback
+    // text box cannot blow up into a multi-dozen-megapixel bitmap.
     final int shortEdge = math.min(cropped.width, cropped.height);
+    final int longEdge = math.max(cropped.width, cropped.height);
     const int targetShortEdge = 1600;
-    if (shortEdge > 0 && shortEdge < targetShortEdge) {
-      final double factor = targetShortEdge / shortEdge;
-      cropped = img.copyResize(
-        cropped,
-        width: (cropped.width * factor).round(),
-        height: (cropped.height * factor).round(),
-        interpolation: img.Interpolation.cubic,
+    if (shortEdge > 0 &&
+        shortEdge < targetShortEdge &&
+        longEdge > 0 &&
+        longEdge < _maxDimension) {
+      final double factor = math.min(
+        targetShortEdge / shortEdge,
+        _maxDimension / longEdge,
       );
+      if (factor > 1.0) {
+        cropped = img.copyResize(
+          cropped,
+          width: (cropped.width * factor).round(),
+          height: (cropped.height * factor).round(),
+          interpolation: img.Interpolation.cubic,
+        );
+      }
     }
 
     final File out = File(outputPath);
@@ -287,31 +447,216 @@ class ImagePreprocessor {
     return analysis.region != null || analysis.fillsFrame;
   }
 
-  /// Shared bright-region analysis behind [detectPaperBounds] and
+  /// Shared paper-region analysis behind [detectPaperBounds] and
   /// [containsReceiptPaper].
+  ///
+  /// Uses a two-stage detector:
+  /// 1. **Coloured sheet** — detects saturated red/yellow/blue receipt paper
+  ///    that would look dark in plain grayscale; returns `null` on ordinary
+  ///    white receipts so this path never interferes with them.
+  /// 2. **Bright sheet** — the white-paper detector with uneven-light split.
   Future<_PaperAnalysis?> _analyzePaper(String preparedPath) async {
     final img.Image? decoded = await _decode(preparedPath);
     if (decoded == null) {
       return null;
     }
+    return _analyzeDecoded(decoded);
+  }
 
+  _PaperAnalysis? _analyzeDecoded(img.Image decoded) {
     // Only proportions and large blobs matter, so work small: this keeps the
     // connected-component pass cheap even for a 12 MP gallery photo.
-    final img.Image gray = img.grayscale(
-      decoded.width > 320 ? img.copyResize(decoded, width: 320) : decoded,
-    );
-    final int w = gray.width;
-    final int h = gray.height;
+    final img.Image small = decoded.width > 320
+        ? img.copyResize(decoded, width: 320)
+        : decoded;
+    final int w = small.width;
+    final int h = small.height;
     if (w < 8 || h < 8) {
       return null;
     }
     final int total = w * h;
 
-    final List<int> histogram = List<int>.filled(256, 0);
+    final Uint8List reds = Uint8List(total);
+    final Uint8List greens = Uint8List(total);
+    final Uint8List blues = Uint8List(total);
+    final Uint8List lums = Uint8List(total);
+    final Uint8List sats = Uint8List(total);
     for (int y = 0; y < h; y++) {
+      final int rowOffset = y * w;
       for (int x = 0; x < w; x++) {
-        histogram[gray.getPixel(x, y).r.toInt().clamp(0, 255)]++;
+        final img.Pixel p = small.getPixel(x, y);
+        final int i = rowOffset + x;
+        final int r = p.r.toInt().clamp(0, 255);
+        final int g = p.g.toInt().clamp(0, 255);
+        final int b = p.b.toInt().clamp(0, 255);
+        reds[i] = r;
+        greens[i] = g;
+        blues[i] = b;
+        lums[i] = ((r * 299 + g * 587 + b * 114) ~/ 1000).clamp(0, 255);
+        final int mx = math.max(r, math.max(g, b));
+        final int mn = math.min(r, math.min(g, b));
+        sats[i] = mx == 0 ? 0 : (((mx - mn) * 255) ~/ mx).clamp(0, 255);
       }
+    }
+
+    final _PaperAnalysis? colored = _coloredSheet(
+      reds: reds,
+      greens: greens,
+      blues: blues,
+      lums: lums,
+      sats: sats,
+      w: w,
+      h: h,
+      total: total,
+      decoded: decoded,
+    );
+    if (colored != null) {
+      return colored;
+    }
+    return _brightSheet(
+      lums: lums,
+      w: w,
+      h: h,
+      total: total,
+      decoded: decoded,
+    );
+  }
+
+  /// Detects a coloured (red/yellow/blue) receipt sheet by dominant saturated
+  /// hue and bridged connected component. Returns `null` on neutral/white paper.
+  _PaperAnalysis? _coloredSheet({
+    required Uint8List reds,
+    required Uint8List greens,
+    required Uint8List blues,
+    required Uint8List lums,
+    required Uint8List sats,
+    required int w,
+    required int h,
+    required int total,
+    required img.Image decoded,
+  }) {
+    const int minSat = 40;
+    const int minLum = 35;
+    const int hueBins = 12;
+
+    final List<int> hueCount = List<int>.filled(hueBins, 0);
+    for (int i = 0; i < total; i++) {
+      if (sats[i] < minSat || lums[i] < minLum) {
+        continue;
+      }
+      hueCount[_hueBin(reds[i], greens[i], blues[i])]++;
+    }
+    int bestHue = -1;
+    int bestHueCount = 0;
+    for (int bin = 0; bin < hueBins; bin++) {
+      if (hueCount[bin] > bestHueCount) {
+        bestHueCount = hueCount[bin];
+        bestHue = bin;
+      }
+    }
+    if (bestHue < 0 || bestHueCount < total * 0.05) {
+      return null;
+    }
+
+    int sumR = 0;
+    int sumG = 0;
+    int sumB = 0;
+    int count = 0;
+    for (int i = 0; i < total; i++) {
+      if (sats[i] < minSat || lums[i] < minLum) {
+        continue;
+      }
+      if (_hueBin(reds[i], greens[i], blues[i]) != bestHue) {
+        continue;
+      }
+      sumR += reds[i];
+      sumG += greens[i];
+      sumB += blues[i];
+      count++;
+    }
+    if (count == 0) {
+      return null;
+    }
+    final int paperR = sumR ~/ count;
+    final int paperG = sumG ~/ count;
+    final int paperB = sumB ~/ count;
+
+    const int tolerance = 90;
+    final List<bool> mask = List<bool>.filled(total, false);
+    for (int i = 0; i < total; i++) {
+      if (sats[i] < 30 || lums[i] < minLum) {
+        continue;
+      }
+      final int distance = math.max(
+        (reds[i] - paperR).abs(),
+        math.max((greens[i] - paperG).abs(), (blues[i] - paperB).abs()),
+      );
+      if (distance <= tolerance) {
+        mask[i] = true;
+      }
+    }
+
+    final int radius = math.max(2, (math.min(w, h) * 0.012).round());
+    final List<bool> dilated = _dilateMask(mask, w, h, radius);
+    final List<int>? box = _largestComponentBox(dilated, w, h);
+    if (box == null) {
+      return null;
+    }
+
+    final int x0 = (box[0] + radius).clamp(0, w - 1);
+    final int y0 = (box[1] + radius).clamp(0, h - 1);
+    final int x1 = (box[2] - radius + 1).clamp(x0 + 1, w);
+    final int y1 = (box[3] - radius + 1).clamp(y0 + 1, h);
+    final double boxW = (x1 - x0).toDouble();
+    final double boxH = (y1 - y0).toDouble();
+    if (boxW < 8 || boxH < 8) {
+      return null;
+    }
+
+    int inside = 0;
+    for (int y = y0; y < y1; y++) {
+      final int rowOffset = y * w;
+      for (int x = x0; x < x1; x++) {
+        if (mask[rowOffset + x]) {
+          inside++;
+        }
+      }
+    }
+    final double fill = inside / (boxW * boxH);
+    final double areaFraction = (boxW * boxH) / total;
+    final double aspect = boxH / boxW;
+
+    if (fill < 0.35 || areaFraction < 0.06 || aspect < 0.35 || aspect > 4.5) {
+      return null;
+    }
+
+    final double scaleX = decoded.width / w;
+    final double scaleY = decoded.height / h;
+    if (areaFraction > 0.97) {
+      return _PaperAnalysis(region: null, fillsFrame: fill >= 0.4);
+    }
+    return _PaperAnalysis(
+      region: ImageRegion(
+        x0 * scaleX,
+        y0 * scaleY,
+        x1 * scaleX,
+        y1 * scaleY,
+      ),
+      fillsFrame: false,
+    );
+  }
+
+  /// White-paper detector: the brightest large rectangular region.
+  _PaperAnalysis _brightSheet({
+    required Uint8List lums,
+    required int w,
+    required int h,
+    required int total,
+    required img.Image decoded,
+  }) {
+    final List<int> histogram = List<int>.filled(256, 0);
+    for (int i = 0; i < total; i++) {
+      histogram[lums[i]]++;
     }
 
     // Paper is the brightest *large* area. Taking the highest grey level that
@@ -320,105 +665,42 @@ class ImagePreprocessor {
     // between keys and key gaps, merging the paper with the background so the
     // sheet and the whole frame become one blob.
     final int paperLevel = _brightLevel(histogram, total);
-    if (paperLevel <= 0) {
-      return const _PaperAnalysis(region: null, fillsFrame: false);
-    }
-    // Paper that is barely brighter than a night-time desk is not paper. Real
-    // receipt photos put the sheet well above the mid-grey mark even when the
-    // shot is dim; a near-black frame should never pass the gate.
     if (paperLevel < 90) {
       return const _PaperAnalysis(region: null, fillsFrame: false);
     }
     // Relative to the paper tone rather than a fixed offset, so a dimly lit or
-    // unevenly shaded sheet still reads as bright. `paperLevel - 30` cut the
-    // shadowed half off a real receipt and left the blob at 44% fill, which
-    // the gate then rejected.
-    final int threshold = math.max(1, (paperLevel * 0.70).round());
+    // unevenly shaded sheet still reads as bright.
+    int threshold = math.max(1, (paperLevel * 0.70).round());
+    // On a dark table under uneven light, splitting halfway between the paper
+    // tone and background tone holds the shadowed end of the sheet together.
+    final int background = _medianLevel(histogram, total);
+    final int split = (paperLevel + background) ~/ 2;
+    if (split < threshold) {
+      threshold = math.max(1, split);
+    }
 
     // Bright pixels are the paper candidates.
     final List<bool> bright = List<bool>.filled(total, false);
     int brightCount = 0;
-    for (int y = 0; y < h; y++) {
-      for (int x = 0; x < w; x++) {
-        if (gray.getPixel(x, y).r > threshold) {
-          bright[y * w + x] = true;
-          brightCount++;
-        }
+    for (int i = 0; i < total; i++) {
+      if (lums[i] > threshold) {
+        bright[i] = true;
+        brightCount++;
       }
     }
     if (brightCount == 0) {
       return const _PaperAnalysis(region: null, fillsFrame: false);
     }
 
-    // Largest 4-connected bright blob = the sheet of paper.
-    final List<bool> visited = List<bool>.filled(total, false);
-    final List<int> stack = <int>[];
-    int bestCount = 0;
-    int bestMinX = 0;
-    int bestMinY = 0;
-    int bestMaxX = 0;
-    int bestMaxY = 0;
-
-    for (int start = 0; start < total; start++) {
-      if (!bright[start] || visited[start]) {
-        continue;
-      }
-      visited[start] = true;
-      stack.add(start);
-      int count = 0;
-      int minX = w;
-      int minY = h;
-      int maxX = -1;
-      int maxY = -1;
-
-      while (stack.isNotEmpty) {
-        final int index = stack.removeLast();
-        final int x = index % w;
-        final int y = index ~/ w;
-        count++;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-
-        if (x > 0) {
-          final int n = index - 1;
-          if (!visited[n] && bright[n]) {
-            visited[n] = true;
-            stack.add(n);
-          }
-        }
-        if (x < w - 1) {
-          final int n = index + 1;
-          if (!visited[n] && bright[n]) {
-            visited[n] = true;
-            stack.add(n);
-          }
-        }
-        if (y > 0) {
-          final int n = index - w;
-          if (!visited[n] && bright[n]) {
-            visited[n] = true;
-            stack.add(n);
-          }
-        }
-        if (y < h - 1) {
-          final int n = index + w;
-          if (!visited[n] && bright[n]) {
-            visited[n] = true;
-            stack.add(n);
-          }
-        }
-      }
-
-      if (count > bestCount) {
-        bestCount = count;
-        bestMinX = minX;
-        bestMinY = minY;
-        bestMaxX = maxX;
-        bestMaxY = maxY;
-      }
+    final List<int>? box = _largestComponentBox(bright, w, h);
+    if (box == null) {
+      return const _PaperAnalysis(region: null, fillsFrame: false);
     }
+    final int bestMinX = box[0];
+    final int bestMinY = box[1];
+    final int bestMaxX = box[2];
+    final int bestMaxY = box[3];
+    final int bestCount = box[4];
 
     // A sheet must occupy a meaningful part of the frame.
     if (bestCount < total * 0.05) {
@@ -468,17 +750,238 @@ class ImagePreprocessor {
     );
   }
 
-  /// The brightest grey level whose population, accumulated from white
-  /// downwards, is at least 4% of the image.
+  /// Bucket for a hue in 30-degree steps (0..11).
+  int _hueBin(int r, int g, int b) {
+    final int mx = math.max(r, math.max(g, b));
+    final int mn = math.min(r, math.min(g, b));
+    final int delta = mx - mn;
+    if (delta == 0) {
+      return 0;
+    }
+    double hue;
+    if (mx == r) {
+      hue = 60.0 * (((g - b) / delta) % 6);
+    } else if (mx == g) {
+      hue = 60.0 * (((b - r) / delta) + 2);
+    } else {
+      hue = 60.0 * (((r - g) / delta) + 4);
+    }
+    if (hue < 0) {
+      hue += 360;
+    }
+    return (hue / 30).floor().clamp(0, 11);
+  }
+
+  /// Grows [mask] by [radius] pixels along both axes (separable L∞ dilation).
+  List<bool> _dilateMask(List<bool> mask, int w, int h, int radius) {
+    final List<bool> horizontal = List<bool>.filled(w * h, false);
+    for (int y = 0; y < h; y++) {
+      final int offset = y * w;
+      int last = -1000000;
+      for (int x = 0; x < w; x++) {
+        if (mask[offset + x]) {
+          last = x;
+        }
+        if (x - last <= radius) {
+          horizontal[offset + x] = true;
+        }
+      }
+      last = 1000000;
+      for (int x = w - 1; x >= 0; x--) {
+        if (mask[offset + x]) {
+          last = x;
+        }
+        if (last - x <= radius) {
+          horizontal[offset + x] = true;
+        }
+      }
+    }
+
+    final List<bool> out = List<bool>.filled(w * h, false);
+    for (int x = 0; x < w; x++) {
+      int last = -1000000;
+      for (int y = 0; y < h; y++) {
+        if (horizontal[y * w + x]) {
+          last = y;
+        }
+        if (y - last <= radius) {
+          out[y * w + x] = true;
+        }
+      }
+      last = 1000000;
+      for (int y = h - 1; y >= 0; y--) {
+        if (horizontal[y * w + x]) {
+          last = y;
+        }
+        if (last - y <= radius) {
+          out[y * w + x] = true;
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Bounding box and pixel count of the largest 4-connected blob in [mask],
+  /// returned as `[minX, minY, maxX, maxY, count]`.
+  List<int>? _largestComponentBox(List<bool> mask, int w, int h) {
+    final int total = w * h;
+    final List<bool> visited = List<bool>.filled(total, false);
+    final List<int> stack = <int>[];
+    int bestCount = 0;
+    int bestMinX = 0;
+    int bestMinY = 0;
+    int bestMaxX = 0;
+    int bestMaxY = 0;
+
+    for (int start = 0; start < total; start++) {
+      if (!mask[start] || visited[start]) {
+        continue;
+      }
+      visited[start] = true;
+      stack.add(start);
+      int count = 0;
+      int minX = w;
+      int minY = h;
+      int maxX = -1;
+      int maxY = -1;
+
+      while (stack.isNotEmpty) {
+        final int index = stack.removeLast();
+        final int x = index % w;
+        final int y = index ~/ w;
+        count++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+
+        if (x > 0) {
+          final int n = index - 1;
+          if (!visited[n] && mask[n]) {
+            visited[n] = true;
+            stack.add(n);
+          }
+        }
+        if (x < w - 1) {
+          final int n = index + 1;
+          if (!visited[n] && mask[n]) {
+            visited[n] = true;
+            stack.add(n);
+          }
+        }
+        if (y > 0) {
+          final int n = index - w;
+          if (!visited[n] && mask[n]) {
+            visited[n] = true;
+            stack.add(n);
+          }
+        }
+        if (y < h - 1) {
+          final int n = index + w;
+          if (!visited[n] && mask[n]) {
+            visited[n] = true;
+            stack.add(n);
+          }
+        }
+      }
+
+      if (count > bestCount) {
+        bestCount = count;
+        bestMinX = minX;
+        bestMinY = minY;
+        bestMaxX = maxX;
+        bestMaxY = maxY;
+      }
+    }
+
+    if (bestCount == 0) {
+      return null;
+    }
+    return <int>[bestMinX, bestMinY, bestMaxX, bestMaxY, bestCount];
+  }
+
+  /// Median RGB colour inside [region], sampled on a coarse grid.
+  List<int> _medianColorInRegion(img.Image image, ImageRegion region) {
+    final int left = region.left.floor().clamp(0, image.width - 1);
+    final int top = region.top.floor().clamp(0, image.height - 1);
+    final int right = region.right.ceil().clamp(left + 1, image.width);
+    final int bottom = region.bottom.ceil().clamp(top + 1, image.height);
+    final int stepX = math.max(1, (right - left) ~/ 64);
+    final int stepY = math.max(1, (bottom - top) ~/ 64);
+    final List<int> rs = <int>[];
+    final List<int> gs = <int>[];
+    final List<int> bs = <int>[];
+    for (int y = top; y < bottom; y += stepY) {
+      for (int x = left; x < right; x += stepX) {
+        final img.Pixel p = image.getPixel(x, y);
+        rs.add(p.r.toInt());
+        gs.add(p.g.toInt());
+        bs.add(p.b.toInt());
+      }
+    }
+    if (rs.isEmpty) {
+      return <int>[255, 255, 255];
+    }
+    int median(List<int> values) {
+      values.sort();
+      return values[values.length ~/ 2];
+    }
+
+    return <int>[median(rs), median(gs), median(bs)];
+  }
+
+  /// Most common quantized colour in [image], returned as an (r,g,b) triple.
+  List<int> _modalColor(img.Image image) {
+    final Map<int, int> bins = <int, int>{};
+    final int stepX = math.max(1, image.width ~/ 160);
+    final int stepY = math.max(1, image.height ~/ 160);
+    for (int y = 0; y < image.height; y += stepY) {
+      for (int x = 0; x < image.width; x += stepX) {
+        final img.Pixel p = image.getPixel(x, y);
+        final int key = ((p.r.toInt() >> 4) << 8) |
+            ((p.g.toInt() >> 4) << 4) |
+            (p.b.toInt() >> 4);
+        bins[key] = (bins[key] ?? 0) + 1;
+      }
+    }
+    int bestKey = 0;
+    int bestCount = -1;
+    bins.forEach((int key, int count) {
+      if (count > bestCount) {
+        bestCount = count;
+        bestKey = key;
+      }
+    });
+    return <int>[
+      (((bestKey >> 8) & 0xF) << 4) + 8,
+      (((bestKey >> 4) & 0xF) << 4) + 8,
+      ((bestKey & 0xF) << 4) + 8,
+    ];
+  }
+
+  /// The brightest grey level whose population is at least 4% of the image.
   ///
-  /// Accumulating matters for real photographs: their histogram is smooth, so
-  /// **no single** grey level holds 4% of a 320-px-wide frame (a JPEG receipt
-  /// peaks at ~2%), and a per-level test would report "no paper" for every
-  /// genuine photo. Accumulating from white down finds the top of the paper's
-  /// bright band instead. A tiny specular highlight (a window reflection, a
-  /// glossy spot) still contributes far less than 4% and is ignored.
+  /// A tiny highlight (a window reflection, a specular spot) is ignored, but
+  /// the paper itself always covers far more than 4% of a receipt photo.
+  /// Middle grey level of the image: the tone of the background, since the
+  /// background covers most of a photo of a receipt.
+  int _medianLevel(List<int> histogram, int total) {
+    final int half = total ~/ 2;
+    int seen = 0;
+    for (int level = 0; level <= 255; level++) {
+      seen += histogram[level];
+      if (seen >= half) {
+        return level;
+      }
+    }
+    return 128;
+  }
+
   int _brightLevel(List<int> histogram, int total) {
     final int minPopulation = math.max(1, (total * 0.04).round());
+    // Accumulating from white downwards handles smooth real-phone histograms
+    // where no single grey level (or narrow bin) reaches 4% of pixels, while
+    // still ignoring tiny specular highlights.
     int cumulative = 0;
     for (int level = 255; level >= 0; level--) {
       cumulative += histogram[level];
@@ -499,30 +1002,79 @@ class ImagePreprocessor {
     required String preparedPath,
     required String outputPath,
   }) async {
-    final img.Image? decoded = await _decode(preparedPath);
-    if (decoded == null) {
+    final img.Image? raw = await _decode(preparedPath);
+    if (raw == null) {
       return preparedPath;
     }
+    // No median pass here. A 3x3 median treats every pixel of a 1 px stroke as
+    // an outlier (its neighbours are paper-white) and replaces it with white,
+    // erasing exactly the faint thin print this last-resort path exists to
+    // recover. Speckle is instead removed *after* thresholding by
+    // `_removeSmallDarkBlobs`, which judges a whole connected component and so
+    // keeps a line while dropping an isolated dot.
+    final img.Image decoded = raw;
+    final int w = decoded.width;
+    final int h = decoded.height;
+    final int total = w * h;
 
-    final img.Image gray = img.grayscale(decoded);
+    // Estimate the paper colour before thresholding. On ordinary white/neutral
+    // receipts we threshold luminance directly (so specular highlights brighter
+    // than median paper never turn black); on saturated coloured paper (blue,
+    // red, yellow) we threshold Chebyshev colour distance from the paper tone
+    // so dark ink still separates cleanly even when paper luminance is low.
+    final _PaperAnalysis? analysis = _analyzeDecoded(decoded);
+    final List<int> paperColor = analysis?.region != null
+        ? _medianColorInRegion(decoded, analysis!.region!)
+        : _modalColor(decoded);
+    final int paperR = paperColor[0];
+    final int paperG = paperColor[1];
+    final int paperB = paperColor[2];
+    final int paperChroma = math.max(paperR, math.max(paperG, paperB)) -
+        math.min(paperR, math.min(paperG, paperB));
+    final bool isColoredPaper = paperChroma >= 25;
+
+    final Uint8List signal = Uint8List(total);
+    if (isColoredPaper) {
+      for (int y = 0; y < h; y++) {
+        final int rowOffset = y * w;
+        for (int x = 0; x < w; x++) {
+          final img.Pixel p = decoded.getPixel(x, y);
+          signal[rowOffset + x] = math.max(
+            (p.r.toInt() - paperR).abs(),
+            math.max(
+              (p.g.toInt() - paperG).abs(),
+              (p.b.toInt() - paperB).abs(),
+            ),
+          ).clamp(0, 255);
+        }
+      }
+    } else {
+      final img.Image gray = img.grayscale(img.Image.from(decoded));
+      for (int y = 0; y < h; y++) {
+        final int rowOffset = y * w;
+        for (int x = 0; x < w; x++) {
+          signal[rowOffset + x] = gray.getPixel(x, y).r.toInt().clamp(0, 255);
+        }
+      }
+    }
+
     final img.Image binary = img.Image(
-      width: gray.width,
-      height: gray.height,
+      width: w,
+      height: h,
       numChannels: 3,
     );
 
     // Adaptive mean threshold over a sliding window keeps faint strokes while
     // removing the background gradient that confuses the recognizer.
     const int window = 31;
-    final int w = gray.width;
-    final int h = gray.height;
 
     // Integral image for O(1) window sums.
     final List<int> integral = List<int>.filled((w + 1) * (h + 1), 0);
     for (int y = 0; y < h; y++) {
       int rowSum = 0;
+      final int rowOffset = y * w;
       for (int x = 0; x < w; x++) {
-        rowSum += gray.getPixel(x, y).r.toInt();
+        rowSum += signal[rowOffset + x];
         integral[(y + 1) * (w + 1) + (x + 1)] =
             integral[y * (w + 1) + (x + 1)] + rowSum;
       }
@@ -536,6 +1088,7 @@ class ImagePreprocessor {
     }
 
     for (int y = 0; y < h; y++) {
+      final int rowOffset = y * w;
       for (int x = 0; x < w; x++) {
         final int x0 = math.max(0, x - window ~/ 2);
         final int y0 = math.max(0, y - window ~/ 2);
@@ -543,9 +1096,11 @@ class ImagePreprocessor {
         final int y1 = math.min(h, y + window ~/ 2 + 1);
         final int count = (x1 - x0) * (y1 - y0);
         final double mean = windowSum(x0, y0, x1, y1) / count;
-        // Slightly below the local mean: printed ink is darker than paper.
-        final int value =
-            gray.getPixel(x, y).r < mean - 8 ? 0 : 255;
+        // Neutral paper: ink is darker than local mean; coloured paper: ink
+        // sits further from the paper colour than its surroundings.
+        final int value = isColoredPaper
+            ? (signal[rowOffset + x] > mean + 10 ? 0 : 255)
+            : (signal[rowOffset + x] < mean - 8 ? 0 : 255);
         final img.Pixel p = binary.getPixel(x, y);
         p.r = value;
         p.g = value;
@@ -553,15 +1108,117 @@ class ImagePreprocessor {
       }
     }
 
+    // Binarisation turns faint paper texture and JPEG ringing into isolated
+    // dark pixels. Closing refills pinholes the threshold punched inside real
+    // strokes.
+    //
+    // The *opening* (erode then dilate) is skipped when component despeckle is
+    // active: a 3x3 erosion deletes every stroke thinner than 3 px, which is
+    // exactly the faint thin print this path is meant to recover. `_removeSmallDarkBlobs`
+    // removes the same speckle by connected component, so it keeps a 1 px line
+    // (long) and drops an isolated dot (small in both axes).
+    if (config.morphology) {
+      if (!config.despeckle) {
+        _morphologicalOpenInPlace(binary);
+      }
+      _morphologicalCloseInPlace(binary);
+    }
+
     // Background that survived binarisation — keyboard keys, a table edge,
     // a shadow — is connected to the frame border and far larger than any
     // glyph. Clearing it keeps the recognizer focused on the receipt.
     _clearBorderConnectedDark(binary);
 
+    // Salt-and-pepper speckle that survived the threshold shows up as tiny
+    // isolated dark blobs. Removing them is what keeps the output clean even
+    // on coloured paper, where a single channel drift is enough to trip the
+    // threshold. The test is a small *bounding box*, not just area: a glyph
+    // stroke can also be a few pixels, but it is tall or wide, so it is kept.
+    if (config.despeckle) {
+      _removeSmallDarkBlobs(binary);
+    }
+
     final File out = File(outputPath);
     out.parent.createSync(recursive: true);
     await out.writeAsBytes(img.encodeJpg(binary, quality: 92));
     return outputPath;
+  }
+
+  /// Removes isolated speckle from a binarised image.
+  ///
+  /// A component is treated as salt when it is small in *both* dimensions
+  /// (`maxBox <= 6`, `area <= 24`): JPEG-smeared salt forms small roundish
+  /// clusters while real glyph strokes are either larger or long and thin, so
+  /// this criterion deletes the speckle without eating text — which a pure
+  /// area threshold does.
+  void _removeSmallDarkBlobs(img.Image binary) {
+    final int w = binary.width;
+    final int h = binary.height;
+    if (w < 3 || h < 3) {
+      return;
+    }
+    const int maxBox = 6;
+    const int maxArea = 24;
+    final int total = w * h;
+    final List<bool> visited = List<bool>.filled(total, false);
+    final List<int> stack = <int>[];
+    final List<int> component = <int>[];
+
+    for (int start = 0; start < total; start++) {
+      if (visited[start] || binary.getPixel(start % w, start ~/ w).r > 127) {
+        continue;
+      }
+      component.clear();
+      stack.clear();
+      visited[start] = true;
+      stack.add(start);
+      int minX = w;
+      int minY = h;
+      int maxX = -1;
+      int maxY = -1;
+
+      while (stack.isNotEmpty) {
+        final int current = stack.removeLast();
+        component.add(current);
+        final int cx = current % w;
+        final int cy = current ~/ w;
+        if (cx < minX) minX = cx;
+        if (cx > maxX) maxX = cx;
+        if (cy < minY) minY = cy;
+        if (cy > maxY) maxY = cy;
+
+        void visit(int nx, int ny) {
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) {
+            return;
+          }
+          final int n = ny * w + nx;
+          if (visited[n] || binary.getPixel(nx, ny).r > 127) {
+            return;
+          }
+          visited[n] = true;
+          stack.add(n);
+        }
+
+        visit(cx - 1, cy);
+        visit(cx + 1, cy);
+        visit(cx, cy - 1);
+        visit(cx, cy + 1);
+      }
+
+      final int boxW = maxX - minX + 1;
+      final int boxH = maxY - minY + 1;
+      final bool isSpeck =
+          component.length <= maxArea && boxW <= maxBox && boxH <= maxBox;
+      if (!isSpeck) {
+        continue; // glyph stroke, keep it
+      }
+      for (final int pixel in component) {
+        final img.Pixel p = binary.getPixel(pixel % w, pixel ~/ w);
+        p.r = 255;
+        p.g = 255;
+        p.b = 255;
+      }
+    }
   }
 
   /// Flood-fills dark pixels that touch the frame border to white.
@@ -668,8 +1325,10 @@ class ImagePreprocessor {
     }
 
     // Blur radius chosen so individual character strokes stay intact but
-    // low-frequency haze (camera motion blur, defocus) is captured.
-    final img.Image blurred = img.gaussianBlur(decoded, radius: 2);
+    // low-frequency haze (camera motion blur, defocus) is captured. The copy is
+    // explicit because `gaussianBlur` filters in place.
+    final img.Image blurred =
+        img.gaussianBlur(img.Image.from(decoded), radius: 2);
 
     final img.Image sharpened = img.Image(
       width: decoded.width,
@@ -698,13 +1357,15 @@ class ImagePreprocessor {
   /// Corrects perspective distortion caused by photographing a receipt at an
   /// angle (i.e. not straight-on from above).
   ///
-  /// The algorithm:
-  /// 1. Downscale and binarize to isolate the dark-print region.
-  /// 2. Use `detectInkBounds` to find the approximate content rectangle.
-  /// 3. If the region is significantly smaller than the full frame AND the
-  ///    aspect ratio suggests it is a real receipt (tall, narrow), apply a
-  ///    projective (homography) warp that maps the four detected corners to a
-  ///    perfect rectangle and writes the result to [outputPath].
+  /// Two paths, in order:
+  ///
+  /// 1. **True homography** — the four corners of the paper region are
+  ///    detected, validated, and mapped onto a rectangle. This is the only path
+  ///    that removes keystone distortion, where the far edge of the receipt
+  ///    photographs narrower than the near edge.
+  /// 2. **Bounding-box crop-resize** — the fallback. It corrects nothing but
+  ///    scale and translation, so it is used only when corner detection fails
+  ///    or the region is already rectangular (no keystone to fix).
   ///
   /// When the content already fills the frame, or the aspect ratio does not
   /// match a receipt, the source image is returned unchanged so the caller can
@@ -716,6 +1377,19 @@ class ImagePreprocessor {
     final img.Image? decoded = await _decode(preparedPath);
     if (decoded == null) {
       return preparedPath;
+    }
+
+    if (config.homography) {
+      final ImageQuad? quad = _detectPaperQuad(decoded);
+      if (quad != null && _quadLooksLikeReceipt(quad)) {
+        final img.Image? warped = _warpQuad(decoded, quad);
+        if (warped != null) {
+          final File out = File(outputPath);
+          out.parent.createSync(recursive: true);
+          await out.writeAsBytes(img.encodeJpg(warped, quality: 92));
+          return outputPath;
+        }
+      }
     }
 
     // Prefer the paper rectangle: it is the correct signal on photos where the
@@ -812,18 +1486,11 @@ class ImagePreprocessor {
     return outputPath;
   }
 
-  /// Analyzes [sourcePath] and writes a normalized copy for OCR to
-  /// [outputPath].
-  ///
-  /// - Downscales very large photos (speed + memory).
-  /// - Estimates the text skew angle and rotates the image upright.
-  /// - Measures brightness and sharpness to flag low-light/blur.
-  /// - Applies contrast/brightness equalisation when the capture is dark.
   /// Ukur kualitas citra **tanpa mengubahnya**.
   ///
-  /// Dipakai mesin OCR yang melakukan praprosesnya sendiri: laporan kualitas
-  /// tetap dibutuhkan UI, tetapi citra tidak boleh dirotasi, di-unsharp, atau
-  /// di-JPEG ulang.
+  /// Dipakai mesin OCR yang melakukan praprosesnya sendiri (seperti
+  /// `ClassicalOcrEngine` PCVK): laporan kualitas tetap dibutuhkan UI, tetapi
+  /// citra tidak boleh dirotasi, di-unsharp, atau di-JPEG ulang.
   Future<ImageQualityReport> analyze({required String sourcePath}) async {
     final img.Image? decoded = await _decode(sourcePath);
     if (decoded == null) {
@@ -846,6 +1513,13 @@ class ImagePreprocessor {
     );
   }
 
+  /// Analyzes [sourcePath] and writes a normalized copy for OCR to
+  /// [outputPath].
+  ///
+  /// - Downscales very large photos (speed + memory).
+  /// - Estimates the text skew angle and rotates the image upright.
+  /// - Measures brightness and sharpness to flag low-light/blur.
+  /// - Applies contrast/brightness equalisation when the capture is dark.
   Future<ImageQualityReport> prepare({
     required String sourcePath,
     required String outputPath,
@@ -886,45 +1560,912 @@ class ImagePreprocessor {
           : img.copyResize(working, height: _maxDimension);
     }
 
-    // Catatan: tidak ada upscale buta di sini. Engine OCR klasik punya
-    // upscale adaptif berbasis tinggi baris (`_adaptiveScale`), dan
-    // pengujian menunjukkan upscale buta (cubic/bilinear ke short-edge)
-    // justru merusak binarisasi & segmentasi — total struk yang tadinya
-    // terbaca benar menjadi salah. Biarkan engine yang memutuskan resolusi.
+    // Gallery photos are often taken from further away than the in-app camera
+    // framing, leaving the receipt small in the frame. Upscaling the short edge
+    // restores the pixels-per-character the recognizer needs.
+    final int shortEdge = math.min(working.width, working.height);
+    if (shortEdge < _minShortEdge && shortEdge > 0) {
+      final double factor = _minShortEdge / shortEdge;
+      working = img.copyResize(
+        working,
+        width: (working.width * factor).round(),
+        height: (working.height * factor).round(),
+        interpolation: img.Interpolation.cubic,
+      );
+    }
 
     final bool lowLight = brightness < kLowLightThreshold;
+
+    // Geometry detection (paper bounds, receipt corners) needs the *original*
+    // luminance: shadow removal deliberately flattens the paper/background
+    // contrast those detectors depend on, and CLAHE rewrites tone per tile.
+    // When a photometric stage is about to run, keep a copy that still has the
+    // original tones. Dimensions are identical to [preparedPath], so a region
+    // found here maps 1:1 onto the enhanced image.
+    String? geometryPath;
+    final bool photometric = config.shadowRemoval ||
+        config.denoise ||
+        config.localContrast != LocalContrastMode.none;
+    if (photometric) {
+      geometryPath = _geometryPathFor(outputPath);
+      final File geometry = File(geometryPath);
+      geometry.parent.createSync(recursive: true);
+      await geometry.writeAsBytes(img.encodeJpg(working, quality: 92));
+    }
+
     if (lowLight) {
       working = _normalizeBrightness(working, brightness);
     }
 
-    // Sharpen when blur is detected so the recognizer has crisper strokes to
-    // work with. (Hanya untuk foto yang terdeteksi buram; tidak mengubah
-    // citra yang sudah tajam.)
+    // Stage order matters and is deliberate:
+    //   1. gamma           — restore the overall exposure first
+    //   2. shadow removal  — flatten the light gradient it amplifies noise in
+    //   3. median denoise  — remove that amplified noise *before* sharpening
+    //   4. local contrast  — stretch what is left, now that noise is gone
+    //   5. unsharp mask    — sharpen last, so it cannot amplify noise
+    // The previous order sharpened first and contrasted last, which is what the
+    // revision fixed.
+    bool shadowRemoved = false;
+    if (config.shadowRemoval) {
+      final List<int> illumination = _illuminationMap(
+        // Copy before converting: `grayscale` filters in place.
+        img.grayscale(img.Image.from(working)),
+        math.max(12, (math.min(working.width, working.height) / 24).round()),
+      );
+      if (_spread(illumination) >= kShadowSpreadThreshold) {
+        working = _removeShadow(working, illumination);
+        shadowRemoved = true;
+      }
+    }
+
+    final double noiseScore = _estimateNoise(working);
+    bool denoised = false;
+    if (config.denoise && noiseScore >= kNoiseThreshold) {
+      working = _medianFilter3x3(working);
+      denoised = true;
+    }
+
     final bool blurry = blurScore < kBlurThreshold;
+    if (config.localContrast == LocalContrastMode.clahe) {
+      _applyClahe(working);
+    } else if (config.localContrast == LocalContrastMode.tiles) {
+      _boostContrastInPlace(working);
+    }
+
     if (blurry) {
       working = _applyUnsharpMask(working);
     }
 
-    // Catatan: tidak ada penguatan kontras lokal (CLAHE) di sini. Engine OCR
-    // klasik memakai binarisasi adaptif (lokal) yang sudah menangani cahaya
-    // tidak rata dan cetakan pudar; CLAHE justru memperkuat tekstur kertas
-    // menjadi "tinta" palsu dan merusak fitur HOG. (Dulu dipakai untuk ML Kit.)
+    final img.Image finalImage = rotated ||
+            lowLight ||
+            blurry ||
+            shadowRemoved ||
+            denoised ||
+            config.localContrast != LocalContrastMode.none
+        ? working
+        : img.Image.from(working);
 
     final File out = File(outputPath);
     out.parent.createSync(recursive: true);
-    await out.writeAsBytes(img.encodeJpg(working, quality: 92));
+    await out.writeAsBytes(img.encodeJpg(finalImage, quality: 92));
 
     return ImageQualityReport(
       brightness: brightness,
       blurScore: blurScore,
       rotationDegrees: angle,
-      width: working.width,
-      height: working.height,
+      width: finalImage.width,
+      height: finalImage.height,
       preparedPath: outputPath,
       lowLight: lowLight,
       blurry: blurry,
       rotated: rotated,
+      noiseScore: noiseScore,
+      denoised: denoised,
+      shadowRemoved: shadowRemoved,
+      localContrast: config.localContrast,
+      geometryPath: geometryPath,
     );
+  }
+
+  /// Path of the geometry-preserving copy written next to [outputPath].
+  static String _geometryPathFor(String outputPath) {
+    final int dot = outputPath.lastIndexOf('.');
+    if (dot <= 0) {
+      return '${outputPath}_geometry.jpg';
+    }
+    return '${outputPath.substring(0, dot)}_geometry.jpg';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Denoise
+  // ---------------------------------------------------------------------------
+
+  /// Estimates high-frequency noise sigma from the residual between the image
+  /// and a radius-1 Gaussian.
+  ///
+  /// The median absolute residual is used instead of the standard deviation
+  /// because character strokes are large outliers: on a clean scan they occupy
+  /// a minority of pixels and would otherwise dominate a mean-based estimate.
+  /// The median is taken from a 256-bin histogram so no multi-megapixel list of
+  /// doubles has to be allocated or sorted. Large images are sampled on a grid;
+  /// the distribution is the same, only the sample count changes.
+  double _estimateNoise(img.Image image) {
+    // Both `grayscale` and `gaussianBlur` filter in place in package:image, so
+    // each needs a copy. Without them the residual would compare the image
+    // with itself and always read zero.
+    final img.Image gray = img.grayscale(img.Image.from(image));
+    final img.Image blurred = img.gaussianBlur(img.Image.from(gray), radius: 1);
+    final int step =
+        math.max(1, (math.max(gray.width, gray.height) / 1500).ceil());
+
+    final List<int> histogram = List<int>.filled(256, 0);
+    int count = 0;
+    for (int y = 1; y < gray.height - 1; y += step) {
+      for (int x = 1; x < gray.width - 1; x += step) {
+        final int residual =
+            (gray.getPixel(x, y).r - blurred.getPixel(x, y).r).abs().round();
+        histogram[residual.clamp(0, 255)]++;
+        count++;
+      }
+    }
+    if (count == 0) {
+      return 0;
+    }
+    final int target = count ~/ 2;
+    int seen = 0;
+    for (int i = 0; i < 256; i++) {
+      seen += histogram[i];
+      if (seen >= target) {
+        // 1.4826 * MAD is a robust sigma estimate for a normal distribution.
+        return i * 1.4826;
+      }
+    }
+    return 255 * 1.4826;
+  }
+
+  /// Median of nine values, sorted in place by insertion sort.
+  ///
+  /// A fixed-size insertion sort beats any generic sort here: it allocates
+  /// nothing and nine elements need at most 36 comparisons.
+  static int _median9(List<int> values) {
+    for (int i = 1; i < 9; i++) {
+      final int key = values[i];
+      int j = i - 1;
+      while (j >= 0 && values[j] > key) {
+        values[j + 1] = values[j];
+        j--;
+      }
+      values[j + 1] = key;
+    }
+    return values[4];
+  }
+
+  /// 3x3 median filter per channel.
+  ///
+  /// Runs before the unsharp mask so sharpening cannot amplify salt-and-pepper
+  /// noise into false strokes. Only called when [_estimateNoise] reports a
+  /// noisy capture, because a full-image median is expensive in pure Dart.
+  img.Image _medianFilter3x3(img.Image image) {
+    final int w = image.width;
+    final int h = image.height;
+    if (w < 3 || h < 3) {
+      return image;
+    }
+    final img.Image out = img.Image(
+      width: w,
+      height: h,
+      numChannels: image.numChannels,
+    );
+    final List<int> red = List<int>.filled(9, 0);
+    final List<int> green = List<int>.filled(9, 0);
+    final List<int> blue = List<int>.filled(9, 0);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        int n = 0;
+        for (int dy = -1; dy <= 1; dy++) {
+          final int sy = (y + dy).clamp(0, h - 1);
+          for (int dx = -1; dx <= 1; dx++) {
+            final int sx = (x + dx).clamp(0, w - 1);
+            final img.Pixel p = image.getPixel(sx, sy);
+            red[n] = p.r.toInt();
+            green[n] = p.g.toInt();
+            blue[n] = p.b.toInt();
+            n++;
+          }
+        }
+        final img.Pixel dst = out.getPixel(x, y);
+        dst.r = _median9(red);
+        dst.g = _median9(green);
+        dst.b = _median9(blue);
+      }
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Illumination
+  // ---------------------------------------------------------------------------
+
+  /// Box-blurred luminance used as the illumination estimate.
+  ///
+  /// A Gaussian with the radius this stage needs would cost far more than the
+  /// rest of the pipeline; an integral-image box blur is O(1) per pixel, and
+  /// for a slowly varying light gradient the difference is irrelevant.
+  List<int> _illuminationMap(img.Image gray, int radius) {
+    final int w = gray.width;
+    final int h = gray.height;
+    final List<int> integral = List<int>.filled((w + 1) * (h + 1), 0);
+    for (int y = 0; y < h; y++) {
+      int rowSum = 0;
+      for (int x = 0; x < w; x++) {
+        rowSum += gray.getPixel(x, y).r.toInt();
+        integral[(y + 1) * (w + 1) + (x + 1)] =
+            integral[y * (w + 1) + (x + 1)] + rowSum;
+      }
+    }
+    final List<int> out = List<int>.filled(w * h, 0);
+    for (int y = 0; y < h; y++) {
+      final int y0 = math.max(0, y - radius);
+      final int y1 = math.min(h, y + radius + 1);
+      for (int x = 0; x < w; x++) {
+        final int x0 = math.max(0, x - radius);
+        final int x1 = math.min(w, x + radius + 1);
+        final int count = (x1 - x0) * (y1 - y0);
+        final int sum = integral[y1 * (w + 1) + x1] -
+            integral[y0 * (w + 1) + x1] -
+            integral[y1 * (w + 1) + x0] +
+            integral[y0 * (w + 1) + x0];
+        out[y * w + x] = sum ~/ count;
+      }
+    }
+    return out;
+  }
+
+  /// p95 - p5 spread of a luminance population, using a 256-bin histogram so
+  /// no large list has to be sorted.
+  double _spread(List<int> values) {
+    if (values.isEmpty) {
+      return 0;
+    }
+    final List<int> histogram = List<int>.filled(256, 0);
+    for (final int value in values) {
+      histogram[value.clamp(0, 255)]++;
+    }
+    int percentile(double p) {
+      final int target = (values.length * p).round().clamp(1, values.length);
+      int seen = 0;
+      for (int i = 0; i < 256; i++) {
+        seen += histogram[i];
+        if (seen >= target) {
+          return i;
+        }
+      }
+      return 255;
+    }
+
+    return (percentile(0.95) - percentile(0.05)).toDouble();
+  }
+
+  /// Flattens uneven illumination by dividing out a blurred copy.
+  ///
+  /// A receipt under a desk lamp has a bright half and a shadowed half. Every
+  /// later stage assumes paper is uniformly bright, so the shadow half is lost.
+  /// Dividing each pixel by the local illumination restores a flat background
+  /// while keeping the ink. The gain is clamped so a deep shadow cannot blow up
+  /// noise into visible grain.
+  img.Image _removeShadow(img.Image image, List<int> illumination) {
+    final int w = image.width;
+    final int h = image.height;
+    if (illumination.length != w * h) {
+      return image;
+    }
+    double sum = 0;
+    for (final int value in illumination) {
+      sum += value;
+    }
+    final double target = sum / illumination.length;
+    if (target <= 1) {
+      return image;
+    }
+    final img.Image out = img.Image(
+      width: w,
+      height: h,
+      numChannels: image.numChannels,
+    );
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        final double level =
+            illumination[y * w + x].clamp(8, 255).toDouble();
+        final double gain = (target / level).clamp(0.6, 2.4);
+        final img.Pixel src = image.getPixel(x, y);
+        final img.Pixel dst = out.getPixel(x, y);
+        dst.r = (src.r * gain).clamp(0, 255).round();
+        dst.g = (src.g * gain).clamp(0, 255).round();
+        dst.b = (src.b * gain).clamp(0, 255).round();
+      }
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Local contrast
+  // ---------------------------------------------------------------------------
+
+  /// Contrast-limited adaptive histogram equalisation, applied in place.
+  ///
+  /// Replaces the earlier mean/std tile stretch. The difference that matters is
+  /// the clip limit: a tile that is mostly blank paper has a very peaked
+  /// histogram, and equalising it amplifies sensor noise into visible grain.
+  /// Clipping the histogram and redistributing the excess keeps flat tiles flat
+  /// while still stretching tiles that contain faded print.
+  void _applyClahe(
+    img.Image image, {
+    int tilesX = 8,
+    int tilesY = 8,
+    double clipFactor = 2.5,
+  }) {
+    final int w = image.width;
+    final int h = image.height;
+    if (w < tilesX * 4 || h < tilesY * 4) {
+      return;
+    }
+    final int tileW = (w / tilesX).ceil();
+    final int tileH = (h / tilesY).ceil();
+
+    final List<Uint8List> luts = List<Uint8List>.generate(
+      tilesX * tilesY,
+      (_) => Uint8List(256),
+    );
+    final List<int> histogram = List<int>.filled(256, 0);
+
+    for (int ty = 0; ty < tilesY; ty++) {
+      for (int tx = 0; tx < tilesX; tx++) {
+        histogram.fillRange(0, 256, 0);
+        final int x0 = tx * tileW;
+        final int y0 = ty * tileH;
+        final int x1 = math.min(x0 + tileW, w);
+        final int y1 = math.min(y0 + tileH, h);
+        int count = 0;
+        for (int y = y0; y < y1; y++) {
+          for (int x = x0; x < x1; x++) {
+            final img.Pixel p = image.getPixel(x, y);
+            final int luma = img
+                .getLuminanceRgb(p.r.toDouble(), p.g.toDouble(), p.b.toDouble())
+                .round()
+                .clamp(0, 255);
+            histogram[luma]++;
+            count++;
+          }
+        }
+        if (count == 0) {
+          continue;
+        }
+
+        final int clipLimit = math.max(1, (clipFactor * count / 256).round());
+        int excess = 0;
+        for (int i = 0; i < 256; i++) {
+          if (histogram[i] > clipLimit) {
+            excess += histogram[i] - clipLimit;
+            histogram[i] = clipLimit;
+          }
+        }
+        final int share = excess ~/ 256;
+        int remainder = excess - share * 256;
+        for (int i = 0; i < 256; i++) {
+          histogram[i] += share;
+          if (remainder > 0) {
+            histogram[i] += 1;
+            remainder--;
+          }
+        }
+
+        int cumulative = 0;
+        final Uint8List lut = luts[ty * tilesX + tx];
+        for (int i = 0; i < 256; i++) {
+          cumulative += histogram[i];
+          lut[i] = ((cumulative / count) * 255).round().clamp(0, 255);
+        }
+      }
+    }
+
+    // Apply with bilinear interpolation between neighbouring tile LUTs so no
+    // tile seams appear.
+    for (int y = 0; y < h; y++) {
+      final double gy = (y / tileH) - 0.5;
+      final int ty0 = gy.floor().clamp(0, tilesY - 1);
+      final int ty1 = (ty0 + 1).clamp(0, tilesY - 1);
+      final double fy = (gy - ty0).clamp(0.0, 1.0);
+      for (int x = 0; x < w; x++) {
+        final double gx = (x / tileW) - 0.5;
+        final int tx0 = gx.floor().clamp(0, tilesX - 1);
+        final int tx1 = (tx0 + 1).clamp(0, tilesX - 1);
+        final double fx = (gx - tx0).clamp(0.0, 1.0);
+
+        final img.Pixel p = image.getPixel(x, y);
+        final int luma = img
+            .getLuminanceRgb(p.r.toDouble(), p.g.toDouble(), p.b.toDouble())
+            .round()
+            .clamp(0, 255);
+
+        final double target = _bilerp(
+          luts[ty0 * tilesX + tx0][luma].toDouble(),
+          luts[ty0 * tilesX + tx1][luma].toDouble(),
+          luts[ty1 * tilesX + tx0][luma].toDouble(),
+          luts[ty1 * tilesX + tx1][luma].toDouble(),
+          fx,
+          fy,
+        );
+        final double gain = (target / math.max(1, luma)).clamp(0.5, 2.5);
+        p.r = (p.r * gain).clamp(0, 255).round();
+        p.g = (p.g * gain).clamp(0, 255).round();
+        p.b = (p.b * gain).clamp(0, 255).round();
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Morphology (binarised variant only)
+  // ---------------------------------------------------------------------------
+
+  /// Opening on the ink set: removes speckle smaller than the 3x3 element.
+  void _morphologicalOpenInPlace(img.Image image) {
+    _erodeInPlace(image);
+    _dilateInPlace(image);
+  }
+
+  /// Closing on the ink set: fills pinholes inside strokes.
+  void _morphologicalCloseInPlace(img.Image image) {
+    _dilateInPlace(image);
+    _erodeInPlace(image);
+  }
+
+  void _erodeInPlace(img.Image image) {
+    final int w = image.width;
+    final int h = image.height;
+    if (w < 3 || h < 3) {
+      return;
+    }
+    final Uint8List dark = Uint8List(w * h);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        dark[y * w + x] = image.getPixel(x, y).r < 128 ? 1 : 0;
+      }
+    }
+    final Uint8List next = Uint8List(w * h);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        int keep = 1;
+        for (int dy = -1; dy <= 1 && keep == 1; dy++) {
+          final int ny = y + dy;
+          if (ny < 0 || ny >= h) {
+            keep = 0;
+            break;
+          }
+          for (int dx = -1; dx <= 1; dx++) {
+            final int nx = x + dx;
+            if (nx < 0 || nx >= w || dark[ny * w + nx] == 0) {
+              keep = 0;
+              break;
+            }
+          }
+        }
+        next[y * w + x] = keep;
+      }
+    }
+    _writeBinary(image, next);
+  }
+
+  void _dilateInPlace(img.Image image) {
+    final int w = image.width;
+    final int h = image.height;
+    if (w < 3 || h < 3) {
+      return;
+    }
+    final Uint8List dark = Uint8List(w * h);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        dark[y * w + x] = image.getPixel(x, y).r < 128 ? 1 : 0;
+      }
+    }
+    final Uint8List next = Uint8List(w * h);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        int hit = 0;
+        for (int dy = -1; dy <= 1 && hit == 0; dy++) {
+          final int ny = y + dy;
+          if (ny < 0 || ny >= h) {
+            continue;
+          }
+          for (int dx = -1; dx <= 1; dx++) {
+            final int nx = x + dx;
+            if (nx < 0 || nx >= w) {
+              continue;
+            }
+            if (dark[ny * w + nx] == 1) {
+              hit = 1;
+              break;
+            }
+          }
+        }
+        next[y * w + x] = hit;
+      }
+    }
+    _writeBinary(image, next);
+  }
+
+  void _writeBinary(img.Image image, Uint8List mask) {
+    final int w = image.width;
+    final int h = image.height;
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        final int value = mask[y * w + x] == 1 ? 0 : 255;
+        final img.Pixel p = image.getPixel(x, y);
+        p.r = value;
+        p.g = value;
+        p.b = value;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Perspective
+  // ---------------------------------------------------------------------------
+
+  /// Finds the four corners of the bright paper region.
+  ///
+  /// The paper mask is split into four quadrants around its centroid and the
+  /// farthest mask pixel in each quadrant becomes a corner candidate. This is
+  /// far cheaper than contour tracing plus polygon approximation, and it is
+  /// enough for a convex sheet of paper — the only case a homography can model
+  /// anyway. Callers must still validate the result.
+  ImageQuad? _detectPaperQuad(img.Image image) {
+    final img.Image gray = img.grayscale(
+      image.width > 600 ? img.copyResize(image, width: 600) : image,
+    );
+    final int w = gray.width;
+    final int h = gray.height;
+    if (w < 16 || h < 16) {
+      return null;
+    }
+
+    final List<int> histogram = List<int>.filled(256, 0);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        histogram[gray.getPixel(x, y).r.toInt().clamp(0, 255)]++;
+      }
+    }
+    final int total = w * h;
+    final int paperLevel = _brightLevel(histogram, total);
+    final int threshold = math.max(1, paperLevel - 30);
+
+    int count = 0;
+    double cx = 0;
+    double cy = 0;
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        if (gray.getPixel(x, y).r > threshold) {
+          count++;
+          cx += x;
+          cy += y;
+        }
+      }
+    }
+    if (count < total * 0.08) {
+      return null;
+    }
+    cx /= count;
+    cy /= count;
+
+    final List<double> bestDistance = List<double>.filled(4, -1);
+    final List<ImagePoint> bestPoint = <ImagePoint>[
+      const ImagePoint(0, 0),
+      const ImagePoint(0, 0),
+      const ImagePoint(0, 0),
+      const ImagePoint(0, 0),
+    ];
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        if (gray.getPixel(x, y).r <= threshold) {
+          continue;
+        }
+        // 0 = top-left, 1 = top-right, 2 = bottom-left, 3 = bottom-right.
+        final int quadrant = (x < cx ? 0 : 1) + (y < cy ? 0 : 2);
+        final double dx = x - cx;
+        final double dy = y - cy;
+        final double distance = dx * dx + dy * dy;
+        if (distance > bestDistance[quadrant]) {
+          bestDistance[quadrant] = distance;
+          bestPoint[quadrant] = ImagePoint(x.toDouble(), y.toDouble());
+        }
+      }
+    }
+    for (final double distance in bestDistance) {
+      if (distance < 0) {
+        return null;
+      }
+    }
+
+    final double scaleX = image.width / w;
+    final double scaleY = image.height / h;
+    ImagePoint scaled(ImagePoint p) => ImagePoint(p.x * scaleX, p.y * scaleY);
+
+    return ImageQuad(
+      scaled(bestPoint[0]),
+      scaled(bestPoint[1]),
+      scaled(bestPoint[3]),
+      scaled(bestPoint[2]),
+    );
+  }
+
+  /// Rejects quads that are not a plausible receipt, so a bad detection falls
+  /// back to the plain crop instead of producing a worse warp.
+  bool _quadLooksLikeReceipt(ImageQuad quad) {
+    final List<ImagePoint> points = quad.points;
+    double winding = 0;
+    for (int i = 0; i < 4; i++) {
+      final ImagePoint a = points[i];
+      final ImagePoint b = points[(i + 1) % 4];
+      final ImagePoint c = points[(i + 2) % 4];
+      final double cross =
+          (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+      if (cross.abs() < 1e-6) {
+        return false;
+      }
+      if (winding == 0) {
+        winding = cross.sign;
+      } else if (cross.sign != winding) {
+        return false;
+      }
+    }
+
+    final double left = _distance(quad.topLeft, quad.bottomLeft);
+    final double right = _distance(quad.topRight, quad.bottomRight);
+    final double top = _distance(quad.topLeft, quad.topRight);
+    final double bottom = _distance(quad.bottomLeft, quad.bottomRight);
+    if (left < 2 || right < 2 || top < 2 || bottom < 2) {
+      return false;
+    }
+    if (left / right > 3 || right / left > 3) {
+      return false;
+    }
+    if (top / bottom > 3 || bottom / top > 3) {
+      return false;
+    }
+
+    double minX = points[0].x;
+    double maxX = points[0].x;
+    double minY = points[0].y;
+    double maxY = points[0].y;
+    for (final ImagePoint point in points) {
+      minX = math.min(minX, point.x);
+      maxX = math.max(maxX, point.x);
+      minY = math.min(minY, point.y);
+      maxY = math.max(maxY, point.y);
+    }
+    final double boxW = maxX - minX;
+    final double boxH = maxY - minY;
+    if (boxW < 2 || boxH < 2) {
+      return false;
+    }
+    // A near-rectangle has no keystone worth correcting: the plain crop keeps
+    // more pixels and introduces no resampling.
+    if (_polygonArea(points) / (boxW * boxH) > 0.97) {
+      return false;
+    }
+    final double aspect = boxH / boxW;
+    if (aspect < 0.8 || aspect > 6.0) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Warps [quad] of [source] onto an axis-aligned rectangle.
+  ///
+  /// The homography is solved in the inverse direction (destination → source)
+  /// so sampling never leaves a hole: every destination pixel is filled by
+  /// reading the source.
+  img.Image? _warpQuad(img.Image source, ImageQuad quad) {
+    final int dstW = math.max(
+      8,
+      ((_distance(quad.topLeft, quad.topRight) +
+                  _distance(quad.bottomLeft, quad.bottomRight)) /
+              2)
+          .round(),
+    );
+    final int dstH = math.max(
+      8,
+      ((_distance(quad.topLeft, quad.bottomLeft) +
+                  _distance(quad.topRight, quad.bottomRight)) /
+              2)
+          .round(),
+    );
+
+    final List<ImagePoint> destination = <ImagePoint>[
+      const ImagePoint(0, 0),
+      ImagePoint((dstW - 1).toDouble(), 0),
+      ImagePoint((dstW - 1).toDouble(), (dstH - 1).toDouble()),
+      ImagePoint(0, (dstH - 1).toDouble()),
+    ];
+    final List<double>? inverse = _solveHomography(destination, quad.points);
+    if (inverse == null) {
+      return null;
+    }
+
+    final img.Image out = img.Image(
+      width: dstW,
+      height: dstH,
+      numChannels: source.numChannels,
+    );
+    img.fill(out, color: img.ColorRgb8(255, 255, 255));
+
+    final int sw = source.width;
+    final int sh = source.height;
+    for (int y = 0; y < dstH; y++) {
+      for (int x = 0; x < dstW; x++) {
+        final double denominator = inverse[6] * x + inverse[7] * y + 1.0;
+        if (denominator.abs() < 1e-9) {
+          continue;
+        }
+        final double sx =
+            (inverse[0] * x + inverse[1] * y + inverse[2]) / denominator;
+        final double sy =
+            (inverse[3] * x + inverse[4] * y + inverse[5]) / denominator;
+        if (sx < -1 || sy < -1 || sx > sw || sy > sh) {
+          continue;
+        }
+        _sampleBilinear(source, sx, sy, out.getPixel(x, y));
+      }
+    }
+    return out;
+  }
+
+  void _sampleBilinear(img.Image source, double sx, double sy, img.Pixel dst) {
+    final int x0 = sx.floor().clamp(0, source.width - 1);
+    final int y0 = sy.floor().clamp(0, source.height - 1);
+    final int x1 = (x0 + 1).clamp(0, source.width - 1);
+    final int y1 = (y0 + 1).clamp(0, source.height - 1);
+    final double fx = (sx - x0).clamp(0.0, 1.0);
+    final double fy = (sy - y0).clamp(0.0, 1.0);
+
+    final img.Pixel p00 = source.getPixel(x0, y0);
+    final img.Pixel p10 = source.getPixel(x1, y0);
+    final img.Pixel p01 = source.getPixel(x0, y1);
+    final img.Pixel p11 = source.getPixel(x1, y1);
+
+    dst.r = _bilerp(
+      p00.r.toDouble(),
+      p10.r.toDouble(),
+      p01.r.toDouble(),
+      p11.r.toDouble(),
+      fx,
+      fy,
+    ).round().clamp(0, 255);
+    dst.g = _bilerp(
+      p00.g.toDouble(),
+      p10.g.toDouble(),
+      p01.g.toDouble(),
+      p11.g.toDouble(),
+      fx,
+      fy,
+    ).round().clamp(0, 255);
+    dst.b = _bilerp(
+      p00.b.toDouble(),
+      p10.b.toDouble(),
+      p01.b.toDouble(),
+      p11.b.toDouble(),
+      fx,
+      fy,
+    ).round().clamp(0, 255);
+  }
+
+  /// Solves the 8 unknowns of the projective transform mapping [from] to [to].
+  List<double>? _solveHomography(
+    List<ImagePoint> from,
+    List<ImagePoint> to,
+  ) {
+    final List<List<double>> a =
+        List<List<double>>.generate(8, (_) => List<double>.filled(8, 0));
+    final List<double> b = List<double>.filled(8, 0);
+    for (int i = 0; i < 4; i++) {
+      final double x = from[i].x;
+      final double y = from[i].y;
+      final double u = to[i].x;
+      final double v = to[i].y;
+      a[2 * i] = <double>[x, y, 1, 0, 0, 0, -x * u, -y * u];
+      b[2 * i] = u;
+      a[2 * i + 1] = <double>[0, 0, 0, x, y, 1, -x * v, -y * v];
+      b[2 * i + 1] = v;
+    }
+    return _solveLinear(a, b);
+  }
+
+  /// Gauss-Jordan elimination with partial pivoting.
+  List<double>? _solveLinear(List<List<double>> a, List<double> b) {
+    const int n = 8;
+    for (int col = 0; col < n; col++) {
+      int pivot = col;
+      for (int row = col + 1; row < n; row++) {
+        if (a[row][col].abs() > a[pivot][col].abs()) {
+          pivot = row;
+        }
+      }
+      if (a[pivot][col].abs() < 1e-12) {
+        return null;
+      }
+      if (pivot != col) {
+        final List<double> tmpRow = a[pivot];
+        a[pivot] = a[col];
+        a[col] = tmpRow;
+        final double tmpValue = b[pivot];
+        b[pivot] = b[col];
+        b[col] = tmpValue;
+      }
+      final double divisor = a[col][col];
+      for (int j = col; j < n; j++) {
+        a[col][j] /= divisor;
+      }
+      b[col] /= divisor;
+      for (int row = 0; row < n; row++) {
+        if (row == col) {
+          continue;
+        }
+        final double factor = a[row][col];
+        if (factor == 0) {
+          continue;
+        }
+        for (int j = col; j < n; j++) {
+          a[row][j] -= factor * a[col][j];
+        }
+        b[row] -= factor * b[col];
+      }
+    }
+    return b;
+  }
+
+  static double _distance(ImagePoint a, ImagePoint b) {
+    final double dx = a.x - b.x;
+    final double dy = a.y - b.y;
+    return math.sqrt(dx * dx + dy * dy);
+  }
+
+  static double _polygonArea(List<ImagePoint> points) {
+    double area = 0;
+    for (int i = 0; i < points.length; i++) {
+      final ImagePoint a = points[i];
+      final ImagePoint b = points[(i + 1) % points.length];
+      area += a.x * b.y - b.x * a.y;
+    }
+    return area.abs() / 2;
+  }
+
+  /// Re-estimates and removes skew on an already-cropped image.
+  ///
+  /// Estimating skew on the full frame is contaminated by table edges and the
+  /// frame border; after the crop only receipt text contributes to the
+  /// projection profile, so the estimate is cleaner. Returns [preparedPath]
+  /// unchanged when no correction is warranted.
+  Future<String> prepareDeskewed({
+    required String preparedPath,
+    required String outputPath,
+  }) async {
+    final img.Image? decoded = await _decode(preparedPath);
+    if (decoded == null) {
+      return preparedPath;
+    }
+    final int angle = _estimateSkewDegrees(decoded);
+    if (angle == 0) {
+      return preparedPath;
+    }
+    decoded.backgroundColor = img.ColorRgb8(255, 255, 255);
+    final img.Image rotated = img.copyRotate(
+      decoded,
+      angle: -angle.toDouble(),
+      interpolation: img.Interpolation.linear,
+    );
+    final File out = File(outputPath);
+    out.parent.createSync(recursive: true);
+    await out.writeAsBytes(img.encodeJpg(rotated, quality: 92));
+    return outputPath;
   }
 
   Future<img.Image?> _decode(String path) async {
@@ -1091,8 +2632,12 @@ class ImagePreprocessor {
   /// without eating into individual character strokes.  amount=1.2 gives a
   /// visible sharpening boost without over-amplifying sensor noise in the
   /// blank-paper regions.
+  ///
+  /// The blurred copy is explicit: `gaussianBlur` filters in place, so passing
+  /// `image` directly would sharpen the image against itself and produce a
+  /// silent no-op.
   img.Image _applyUnsharpMask(img.Image image, {double amount = 1.2}) {
-    final img.Image blurred = img.gaussianBlur(image, radius: 2);
+    final img.Image blurred = img.gaussianBlur(img.Image.from(image), radius: 2);
     final img.Image result = img.Image(
       width: image.width,
       height: image.height,
@@ -1110,6 +2655,132 @@ class ImagePreprocessor {
     }
     return result;
   }
+
+  void _boostContrastInPlace(img.Image image) {
+    // A single global contrast stretch cannot fix a receipt photographed under
+    // uneven light: the bright half is already clipped while the shadowed half
+    // stays flat. Local (tile-based) normalisation — the same idea as CLAHE,
+    // the standard preprocessing step for document OCR — equalises each region
+    // independently so faded thermal print becomes legible everywhere.
+    _normalizeLocalContrastInPlace(image);
+  }
+
+  /// Tile-based local contrast normalisation with bilinear interpolation
+  /// between tiles, so no tile seams appear.
+  void _normalizeLocalContrastInPlace(img.Image image) {
+    const int tilesX = 8;
+    const int tilesY = 8;
+    const double targetStd = 52;
+
+    /// Tiles flatter than this hold no text — they are blank paper or a plain
+    /// background. Amplifying them would only raise sensor noise, so they are
+    /// left untouched.
+    const double flatStd = 12;
+
+    /// A tile with a little texture must never be stretched more than this.
+    /// Without the cap, a nearly blank tile (std ~13) would be multiplied by
+    /// 4x and the resulting noise destroys the recognizer's line detection.
+    const double maxGain = 2.2;
+
+    final int w = image.width;
+    final int h = image.height;
+    if (w < tilesX * 4 || h < tilesY * 4) {
+      return;
+    }
+
+    final int tileW = (w / tilesX).ceil();
+    final int tileH = (h / tilesY).ceil();
+
+    // Per-tile mean, standard deviation, and the gain derived from them.
+    final List<double> means = List<double>.filled(tilesX * tilesY, 128);
+    final List<double> gains = List<double>.filled(tilesX * tilesY, 1);
+    for (int ty = 0; ty < tilesY; ty++) {
+      for (int tx = 0; tx < tilesX; tx++) {
+        final int x0 = tx * tileW;
+        final int y0 = ty * tileH;
+        final int x1 = math.min(x0 + tileW, w);
+        final int y1 = math.min(y0 + tileH, h);
+        double sum = 0;
+        double sumSq = 0;
+        int count = 0;
+        for (int y = y0; y < y1; y++) {
+          for (int x = x0; x < x1; x++) {
+            final img.Pixel p = image.getPixel(x, y);
+            final double luma = img
+                .getLuminanceRgb(
+                  p.r.toDouble(),
+                  p.g.toDouble(),
+                  p.b.toDouble(),
+                )
+                .toDouble();
+            sum += luma;
+            sumSq += luma * luma;
+            count++;
+          }
+        }
+        final int index = ty * tilesX + tx;
+        if (count > 0) {
+          final double mean = sum / count;
+          final double variance = math.max(sumSq / count - mean * mean, 0);
+          final double std = math.sqrt(variance);
+          means[index] = mean;
+          gains[index] = std < flatStd
+              ? 1.0
+              : (targetStd / std).clamp(1.0, maxGain).toDouble();
+        }
+      }
+    }
+
+    for (int y = 0; y < h; y++) {
+      final double gy = (y / tileH) - 0.5;
+      final int ty0 = gy.floor().clamp(0, tilesY - 1);
+      final int ty1 = (ty0 + 1).clamp(0, tilesY - 1);
+      final double fy = (gy - ty0).clamp(0.0, 1.0);
+
+      for (int x = 0; x < w; x++) {
+        final double gx = (x / tileW) - 0.5;
+        final int tx0 = gx.floor().clamp(0, tilesX - 1);
+        final int tx1 = (tx0 + 1).clamp(0, tilesX - 1);
+        final double fx = (gx - tx0).clamp(0.0, 1.0);
+
+        final double m00 = means[ty0 * tilesX + tx0];
+        final double m10 = means[ty0 * tilesX + tx1];
+        final double m01 = means[ty1 * tilesX + tx0];
+        final double m11 = means[ty1 * tilesX + tx1];
+        final double g00 = gains[ty0 * tilesX + tx0];
+        final double g10 = gains[ty0 * tilesX + tx1];
+        final double g01 = gains[ty1 * tilesX + tx0];
+        final double g11 = gains[ty1 * tilesX + tx1];
+
+        final double mean = _bilerp(m00, m10, m01, m11, fx, fy);
+        final double gain = _bilerp(g00, g10, g01, g11, fx, fy);
+
+        final img.Pixel p = image.getPixel(x, y);
+        p.r = _applyLocal(p.r.toDouble(), mean, gain);
+        p.g = _applyLocal(p.g.toDouble(), mean, gain);
+        p.b = _applyLocal(p.b.toDouble(), mean, gain);
+      }
+    }
+  }
+
+  double _bilerp(
+    double v00,
+    double v10,
+    double v01,
+    double v11,
+    double fx,
+    double fy,
+  ) {
+    final double top = v00 + (v10 - v00) * fx;
+    final double bottom = v01 + (v11 - v01) * fx;
+    return top + (bottom - top) * fy;
+  }
+
+  int _applyLocal(double channel, double mean, double gain) {
+    // Preserve the mid-tone the tile was centred on, then stretch around it.
+    final double v = (channel - mean) * gain + mean;
+    return v.clamp(0, 255).round();
+  }
 }
 
 /// Bright-region analysis result: the crop region when a sheet is found, plus
@@ -1123,6 +2794,37 @@ class _PaperAnalysis {
 }
 
 /// A rectangle in pixel coordinates.
+/// A point in image coordinates (origin top-left, y down).
+class ImagePoint {
+  const ImagePoint(this.x, this.y);
+
+  final double x;
+  final double y;
+}
+
+/// Four corners of a quadrilateral, ordered top-left, top-right, bottom-right,
+/// bottom-left.
+class ImageQuad {
+  const ImageQuad(
+    this.topLeft,
+    this.topRight,
+    this.bottomRight,
+    this.bottomLeft,
+  );
+
+  final ImagePoint topLeft;
+  final ImagePoint topRight;
+  final ImagePoint bottomRight;
+  final ImagePoint bottomLeft;
+
+  List<ImagePoint> get points => <ImagePoint>[
+        topLeft,
+        topRight,
+        bottomRight,
+        bottomLeft,
+      ];
+}
+
 class ImageRegion {
   const ImageRegion(this.left, this.top, this.right, this.bottom);
 

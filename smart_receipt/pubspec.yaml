@@ -31,6 +31,11 @@ dependencies:
   flutter:
     sdk: flutter
 
+  # On-device TFLite inference for the item category model
+  # (assets/model_kategori_linear.tflite). OCR tetap memakai mesin klasik
+  # murni Dart di `lib/ocr/classical/` tanpa Google ML Kit.
+  flutter_litert: ^4.2.0
+
   cupertino_icons: ^1.0.8
   shared_preferences: ^2.3.2
 
@@ -54,6 +59,7 @@ dependencies:
   # Formatting & Utilities
   intl: ^0.19.0
   uuid: ^4.0.0
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
@@ -90,12 +96,14 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # To add assets to your application, add an assets section, like this:
+  # Aset ML kategori (`.bin` kontrak `SRLR1` + `.tflite` bobot + katalog +
+  # aturan normalisasi) dari pipeline PBL, ditambah model OCR klasik di
+  # `assets/ocr/` milik PCVK.
   assets:
-    - assets/model_kategori_produk.json
-    - assets/naive_bayes.json
+    - assets/model_kategori_linear.bin
+    - assets/model_kategori_linear.tflite
     - assets/text_normalization_id.json
-    - assets/eval_dataset_dummy.json
+    - assets/katalog_produk.json
     - assets/ocr/
 
   # An image asset can refer to one or more resolution-specific "variants", see

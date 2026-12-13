@@ -1,0 +1,2597 @@
+{
+ "_comment": "Dibangkitkan ML/make_fixtures.py dari aset yang dikirim (model_kategori_linear.json + katalog_produk.json). Tiap kasus adalah keluaran LENGKAP ItemClassifier.classify: normalisasi -> katalog -> model -> fallback. `source` adalah catalog|model|fallback; `confidence` adalah skor katalog atau probabilitas softmax top-1; `needsReview` mengikuti ambang review artefak. Dart wajib mencocokkan kelima medan, bukan hanya label.",
+ "cases": [
+  {
+   "raw": "Goo.N Pants",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.8118415235375133,
+   "needsReview": false
+  },
+  {
+   "raw": "65973175 Goo.N Pants",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.8118415235375133,
+   "needsReview": false
+  },
+  {
+   "raw": "Dancow Batita",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.3097787152690132,
+   "needsReview": true
+  },
+  {
+   "raw": "DANCOWBATITA",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.2865295065513532,
+   "needsReview": true
+  },
+  {
+   "raw": "6673773525472 Dancow Batita",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.3097787152690132,
+   "needsReview": true
+  },
+  {
+   "raw": "Chil Kid",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.48102175866988905,
+   "needsReview": false
+  },
+  {
+   "raw": "CHILKID",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.5315263680389501,
+   "needsReview": false
+  },
+  {
+   "raw": "433279159342 CHILKID",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.5315263680389501,
+   "needsReview": false
+  },
+  {
+   "raw": "Promina Bubur Bayi",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.9468427885932201,
+   "needsReview": false
+  },
+  {
+   "raw": "PROMINA BUBUR",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.43915890979415123,
+   "needsReview": false
+  },
+  {
+   "raw": "PROMINA BUBUR BY",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.8660871906059806,
+   "needsReview": false
+  },
+  {
+   "raw": "PROMINA BUBURBAYI",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.6869290344326383,
+   "needsReview": false
+  },
+  {
+   "raw": "PROMINA BUBUR BA",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.5944880502028563,
+   "needsReview": false
+  },
+  {
+   "raw": "PROMINA BAYI",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.9658907157728472,
+   "needsReview": false
+  },
+  {
+   "raw": "PRMNA BUBUR BAYI",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.9423034161323525,
+   "needsReview": false
+  },
+  {
+   "raw": "Minyak Telon My Baby",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.8931539772761596,
+   "needsReview": false
+  },
+  {
+   "raw": "MNY TELON MY BAB",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.6337591988534562,
+   "needsReview": false
+  },
+  {
+   "raw": "MYK TELON MY BABY",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.9618487749956057,
+   "needsReview": false
+  },
+  {
+   "raw": "MINYAK TELON MY",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.30198109876776913,
+   "needsReview": true
+  },
+  {
+   "raw": "MINYAK TELON MY BA",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.42208911261437065,
+   "needsReview": false
+  },
+  {
+   "raw": "Kabel Data USB Type-C",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.8774097019334248,
+   "needsReview": false
+  },
+  {
+   "raw": "KBL DATA USB TYPE-C",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.8149540029464801,
+   "needsReview": false
+  },
+  {
+   "raw": "KABEL DT USB TYPE-C",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.8699007993422652,
+   "needsReview": false
+  },
+  {
+   "raw": "KBL DT USB TYPE-C",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.8542523054042701,
+   "needsReview": false
+  },
+  {
+   "raw": "KABEL DATA USB TYP",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.8728629332294006,
+   "needsReview": false
+  },
+  {
+   "raw": "KABELDATAUSBTYPE-C",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.25740874242649564,
+   "needsReview": true
+  },
+  {
+   "raw": "KABEL DATA TYPE-C",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.7219198782138303,
+   "needsReview": false
+  },
+  {
+   "raw": "KABEL USB TYPE-C",
+   "source": "catalog",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "Charger Samsung 25W",
+   "source": "catalog",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "CHARGER SAMSUNG",
+   "source": "catalog",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "CHRGR SAMSUNG 25W",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.9105637403703064,
+   "needsReview": false
+  },
+  {
+   "raw": "CHARGER SAMSUN",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.927279644939929,
+   "needsReview": false
+  },
+  {
+   "raw": "CHARGERSAMSUNG 25W",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.794813178864399,
+   "needsReview": false
+  },
+  {
+   "raw": "CHARGER 25W",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.8331003338732967,
+   "needsReview": false
+  },
+  {
+   "raw": "CHRGR SAMSUNG 25",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.9105637403703064,
+   "needsReview": false
+  },
+  {
+   "raw": "61423243 CHARGER SAMSUNG",
+   "source": "catalog",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "Adaptor Charger Anker",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.8979355152129433,
+   "needsReview": false
+  },
+  {
+   "raw": "ADAPTOR CHARGE",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.5097256168009081,
+   "needsReview": false
+  },
+  {
+   "raw": "ADAPTOR CHARGER AN",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.7811524428093914,
+   "needsReview": false
+  },
+  {
+   "raw": "ADPTR CHARGER ANKER",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.9024748171745307,
+   "needsReview": false
+  },
+  {
+   "raw": "Whiskas Makanan Kucing",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9960932644793854,
+   "needsReview": false
+  },
+  {
+   "raw": "WHISKAS MAKANA",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.5493975761393884,
+   "needsReview": false
+  },
+  {
+   "raw": "WHISKAS MAKANAN KU",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9024973078808276,
+   "needsReview": false
+  },
+  {
+   "raw": "2 WHISKAS MAKANAN",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.8996882845765894,
+   "needsReview": false
+  },
+  {
+   "raw": "WHISKAS KUCING",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9638227635056544,
+   "needsReview": false
+  },
+  {
+   "raw": "WHISKAS MKN KUCING",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9932791719770162,
+   "needsReview": false
+  },
+  {
+   "raw": "WHISKAS MAKANAN KCNG",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9947833115245079,
+   "needsReview": false
+  },
+  {
+   "raw": "WHISKAS MAKANAN KUCI",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9743251439704953,
+   "needsReview": false
+  },
+  {
+   "raw": "Felix Makanan Kucing",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9935247459563779,
+   "needsReview": false
+  },
+  {
+   "raw": "FELIX MAKANAN",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.8072359816217488,
+   "needsReview": false
+  },
+  {
+   "raw": "FELIX MKN KUCING",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9874566572318846,
+   "needsReview": false
+  },
+  {
+   "raw": "FELIX MAKANAN KUCI",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9527705791872839,
+   "needsReview": false
+  },
+  {
+   "raw": "FELIX MKN KCNG",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9372426789050157,
+   "needsReview": false
+  },
+  {
+   "raw": "FELIX MAKANAN KCNG",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9908033622216649,
+   "needsReview": false
+  },
+  {
+   "raw": "FELIX MKNN KUCING",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9627213580089337,
+   "needsReview": false
+  },
+  {
+   "raw": "FELIX KUCING",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.9295075853322261,
+   "needsReview": false
+  },
+  {
+   "raw": "4 Royal Canin Kitten",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.6604382993524366,
+   "needsReview": false
+  },
+  {
+   "raw": "ROYAL CANIN KITT",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.6730841554667535,
+   "needsReview": false
+  },
+  {
+   "raw": "ROYAL CANIN",
+   "source": "catalog",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "ROYAL CANIN KI",
+   "source": "model",
+   "topLabel": "Hewan Peliharaan",
+   "categoryId": 9,
+   "confidence": 0.6200442730283702,
+   "needsReview": false
+  },
+  {
+   "raw": "Voucher Google Play",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.4687717818488827,
+   "needsReview": false
+  },
+  {
+   "raw": "4 VCR GOOGLE PLAY",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.21836829733539442,
+   "needsReview": true
+  },
+  {
+   "raw": "VCHR GOOGLE PLAY",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.2096486822903227,
+   "needsReview": true
+  },
+  {
+   "raw": "VOUCHER GOOGLE",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.7981726959557883,
+   "needsReview": false
+  },
+  {
+   "raw": "VOUCHER GOOGLE P",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.7981726959557883,
+   "needsReview": false
+  },
+  {
+   "raw": "VCR GOOGLE PLA",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.46357163787162853,
+   "needsReview": false
+  },
+  {
+   "raw": "VOUCHERGOOGLEPLAY",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.34516328791871737,
+   "needsReview": true
+  },
+  {
+   "raw": "VOUCHER PLAY",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.47640901615678327,
+   "needsReview": false
+  },
+  {
+   "raw": "Langganan Spotify Premium",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.43000462661212974,
+   "needsReview": false
+  },
+  {
+   "raw": "LANGGANAN SPOTIFY PREMIU",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.47821520546628443,
+   "needsReview": false
+  },
+  {
+   "raw": "LANGGANAN SPOTIFY",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.5005431771133697,
+   "needsReview": false
+  },
+  {
+   "raw": "LNGGNN SPTFY PRMM",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.43807610677893716,
+   "needsReview": false
+  },
+  {
+   "raw": "LANGGANAN PREMIUM",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.6269932918926873,
+   "needsReview": false
+  },
+  {
+   "raw": "LGN SPOTIFY PREM",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.32904164400985014,
+   "needsReview": true
+  },
+  {
+   "raw": "LANGGANAN SPOTIFY PRM",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.3686599468343915,
+   "needsReview": true
+  },
+  {
+   "raw": "LGN SPOTIFY PREMIUM",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.2926296639402827,
+   "needsReview": true
+  },
+  {
+   "raw": "Langganan Disney+ Hotstar",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.45483533698449047,
+   "needsReview": false
+  },
+  {
+   "raw": "LANGGANAN HOTSTAR",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.47584335094498537,
+   "needsReview": false
+  },
+  {
+   "raw": "LGN DISNEY+ HOTSTAR",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.49024149918456034,
+   "needsReview": false
+  },
+  {
+   "raw": "LANGGANAN DISNEY+",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.4627048625073412,
+   "needsReview": false
+  },
+  {
+   "raw": "Oskadon",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.23379392817958675,
+   "needsReview": true
+  },
+  {
+   "raw": "Vicks Formula 44",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.37112393961147094,
+   "needsReview": false
+  },
+  {
+   "raw": "VICKSFORMULA 44",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.18846028023974287,
+   "needsReview": true
+  },
+  {
+   "raw": "VICKS 44",
+   "source": "model",
+   "topLabel": "Kesehatan",
+   "categoryId": 5,
+   "confidence": 0.12092647287607099,
+   "needsReview": true
+  },
+  {
+   "raw": "Ultraflu",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.38559321806612284,
+   "needsReview": false
+  },
+  {
+   "raw": "ULTRFLU",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.29205482676821254,
+   "needsReview": true
+  },
+  {
+   "raw": "Paratusin",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.18211816773099754,
+   "needsReview": true
+  },
+  {
+   "raw": "PRTSN",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.17549162689429434,
+   "needsReview": true
+  },
+  {
+   "raw": "Koyo Salonpas",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.22652649157347765,
+   "needsReview": true
+  },
+  {
+   "raw": "KOYO SLNPS",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.13692105928619386,
+   "needsReview": true
+  },
+  {
+   "raw": "KOYOSALONPAS",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.1403652662382688,
+   "needsReview": true
+  },
+  {
+   "raw": "Alkohol 70%",
+   "source": "model",
+   "topLabel": "Kesehatan",
+   "categoryId": 5,
+   "confidence": 0.1878944867709315,
+   "needsReview": true
+  },
+  {
+   "raw": "ALKHL 70%",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.14683526501623895,
+   "needsReview": true
+  },
+  {
+   "raw": "Fish Oil Omega 3",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.27064050999536443,
+   "needsReview": true
+  },
+  {
+   "raw": "FISH OIL 3",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.2163772525574517,
+   "needsReview": true
+  },
+  {
+   "raw": "FISH OMEGA 3",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.394646604548729,
+   "needsReview": false
+  },
+  {
+   "raw": "FISHOILOMEGA 3",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.32672726457083834,
+   "needsReview": true
+  },
+  {
+   "raw": "881156322539 FISHOILOMEGA 3",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.32672726457083834,
+   "needsReview": true
+  },
+  {
+   "raw": "Antimo",
+   "source": "model",
+   "topLabel": "Kesehatan",
+   "categoryId": 5,
+   "confidence": 0.4583593428948113,
+   "needsReview": false
+  },
+  {
+   "raw": "Oralit",
+   "source": "catalog",
+   "topLabel": "Kesehatan",
+   "categoryId": 5,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "Ongkos Kirim J&T",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.9866935790744016,
+   "needsReview": false
+  },
+  {
+   "raw": "ONGK KRM J&T",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.9428652798275294,
+   "needsReview": false
+  },
+  {
+   "raw": "ONGKOS J&T",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.9291200995450163,
+   "needsReview": false
+  },
+  {
+   "raw": "1 ONGKOS KIRIMJ&T",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.971901947727427,
+   "needsReview": false
+  },
+  {
+   "raw": "ONGK KIRIM J&T",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.9787694197403558,
+   "needsReview": false
+  },
+  {
+   "raw": "2 ONGKOS KIRIM J",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.9866935790744016,
+   "needsReview": false
+  },
+  {
+   "raw": "ONGKOS KRM J&T",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.9560514266761153,
+   "needsReview": false
+  },
+  {
+   "raw": "085813410392 ONGK KIRIM J&T",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.9787694197403558,
+   "needsReview": false
+  },
+  {
+   "raw": "Sumbangan Panti Asuhan",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.2015588968609727,
+   "needsReview": true
+  },
+  {
+   "raw": "SUMBANGAN ASUHAN",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.2877801697953486,
+   "needsReview": true
+  },
+  {
+   "raw": "SUMBANGAN PANTI ASUH",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.1836107116766063,
+   "needsReview": true
+  },
+  {
+   "raw": "SUMBANGAN PANTI AS",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.2608869544504559,
+   "needsReview": true
+  },
+  {
+   "raw": "SUMBANGANPANTIASUHAN",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.15424131476545844,
+   "needsReview": true
+  },
+  {
+   "raw": "3 SUMBANGAN PANT",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.1875466233085158,
+   "needsReview": true
+  },
+  {
+   "raw": "SUMBANGAN PANTI",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.20862745885319248,
+   "needsReview": true
+  },
+  {
+   "raw": "SMBNGN PANTI ASUHAN",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.18379620924808265,
+   "needsReview": true
+  },
+  {
+   "raw": "158321443458 3 SUMBANGAN PANT",
+   "source": "model",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 0.1875466233085158,
+   "needsReview": true
+  },
+  {
+   "raw": "Biaya Notaris",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.5343318360559787,
+   "needsReview": false
+  },
+  {
+   "raw": "BIA NOTARIS",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.32856097670794127,
+   "needsReview": true
+  },
+  {
+   "raw": "BY NOTARIS",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.6016803435618552,
+   "needsReview": false
+  },
+  {
+   "raw": "Indomie Ayam Bawang",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9916720208824665,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE AYAM BAWAN",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9856515626718431,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE AY BAWANG 69G",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9880039588222393,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE AYAM BW 69GR",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9866613193081598,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE AYAM 69 G",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9867759544962831,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE AYAM BAW",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9894000677668341,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE BAWANG",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9692437151084782,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE AYAM BWG 69",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9896431513371013,
+   "needsReview": false
+  },
+  {
+   "raw": "INDME AYAM BAWANG",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9414356687081855,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE AYM BAWANG 69 G",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9917759085212541,
+   "needsReview": false
+  },
+  {
+   "raw": "635110203830 INDOMIE AYAM BAWAN",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9856515626718431,
+   "needsReview": false
+  },
+  {
+   "raw": "Indomie Goreng Rendang 91 gr",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9912478045012854,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE RENDANG",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.954891819682478,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE GR RENDANG 9",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.954891819682478,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE GORENG R",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.993064836441069,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE GORENG RENDA",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9886699140401363,
+   "needsReview": false
+  },
+  {
+   "raw": "INDME GORENG RENDANG 91GR",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.930529094171269,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE GORENG 91G",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.993064836441069,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE GRG RENDANG",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9798785145335341,
+   "needsReview": false
+  },
+  {
+   "raw": "INDOMIE GORENG REN",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9934162963417925,
+   "needsReview": false
+  },
+  {
+   "raw": "Nu Green Tea",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.9052022094703076,
+   "needsReview": false
+  },
+  {
+   "raw": "NU TEA",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.8804995172972628,
+   "needsReview": false
+  },
+  {
+   "raw": "NU GREEN",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.4444524106242424,
+   "needsReview": false
+  },
+  {
+   "raw": "Nescafe Classic",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.7906608991277934,
+   "needsReview": false
+  },
+  {
+   "raw": "NESCAFE CLASSI",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.7703562120865988,
+   "needsReview": false
+  },
+  {
+   "raw": "NSCFE CLASSIC",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.22927745189065854,
+   "needsReview": true
+  },
+  {
+   "raw": "5579169662232 NESCAFE CLASSI",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.7703562120865988,
+   "needsReview": false
+  },
+  {
+   "raw": "Pepsi",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.20266219905894506,
+   "needsReview": true
+  },
+  {
+   "raw": "Mizone Lychee",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.9177848316195949,
+   "needsReview": false
+  },
+  {
+   "raw": "Marjan Sirup Melon",
+   "source": "model",
+   "topLabel": "Kesehatan",
+   "categoryId": 5,
+   "confidence": 0.4081768232448951,
+   "needsReview": false
+  },
+  {
+   "raw": "MARJAN SRP MELON",
+   "source": "model",
+   "topLabel": "Kesehatan",
+   "categoryId": 5,
+   "confidence": 0.30866267506628586,
+   "needsReview": true
+  },
+  {
+   "raw": "MARJAN SIRUP",
+   "source": "catalog",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "MARJAN SRP MEL",
+   "source": "model",
+   "topLabel": "Kesehatan",
+   "categoryId": 5,
+   "confidence": 0.3343932545157761,
+   "needsReview": true
+  },
+  {
+   "raw": "MARJAN MELON",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.15408222518916806,
+   "needsReview": true
+  },
+  {
+   "raw": "MARJAN SIRUP M",
+   "source": "catalog",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "2 MARJANSIRUP MELON",
+   "source": "model",
+   "topLabel": "Kesehatan",
+   "categoryId": 5,
+   "confidence": 0.18144780251132162,
+   "needsReview": true
+  },
+  {
+   "raw": "4 Nutrisari Jeruk Peras",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.6254204199041304,
+   "needsReview": false
+  },
+  {
+   "raw": "NUTRISARI JRK PERAS",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.5443255544095214,
+   "needsReview": false
+  },
+  {
+   "raw": "NUTRISARI JERUK",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.6212045589188974,
+   "needsReview": false
+  },
+  {
+   "raw": "NUTRISARI JERUKPERAS",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.5425651054173347,
+   "needsReview": false
+  },
+  {
+   "raw": "Kemeja Batik Pria",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.9879258591097433,
+   "needsReview": false
+  },
+  {
+   "raw": "KEMEJA PRIA",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.9682372301874198,
+   "needsReview": false
+  },
+  {
+   "raw": "KEMEJA BATIK",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.9685620639503021,
+   "needsReview": false
+  },
+  {
+   "raw": "KEMEJA BATIK P",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.9685620639503021,
+   "needsReview": false
+  },
+  {
+   "raw": "KEMEJA BATIK PRI",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.948077007523313,
+   "needsReview": false
+  },
+  {
+   "raw": "Celana Training",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.8704481915758702,
+   "needsReview": false
+  },
+  {
+   "raw": "CLN TRAINING",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.6790752549793618,
+   "needsReview": false
+  },
+  {
+   "raw": "CELANA TRNNG",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.8912033346520826,
+   "needsReview": false
+  },
+  {
+   "raw": "CELANA TRAININ",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.880875096393918,
+   "needsReview": false
+  },
+  {
+   "raw": "CELANATRAINING",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.5656409196015078,
+   "needsReview": false
+  },
+  {
+   "raw": "3035210750249 Celana Training",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.8704481915758702,
+   "needsReview": false
+  },
+  {
+   "raw": "Kaos Kaki Pria",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.9737262124464396,
+   "needsReview": false
+  },
+  {
+   "raw": "KS KAKI PRIA",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.9465621297173791,
+   "needsReview": false
+  },
+  {
+   "raw": "KAOS KAKI",
+   "source": "catalog",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "KAOSKAKI PRIA",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.8576919909371389,
+   "needsReview": false
+  },
+  {
+   "raw": "12031648 KAOS KAKI",
+   "source": "catalog",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "Sarung BHS",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.4889095459224328,
+   "needsReview": false
+  },
+  {
+   "raw": "SARUNGBHS",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.2617738943321697,
+   "needsReview": true
+  },
+  {
+   "raw": "4 Sepatu Adidas Superstar",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.8025719788770517,
+   "needsReview": false
+  },
+  {
+   "raw": "SEPATU ADIDAS",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.9469159758074288,
+   "needsReview": false
+  },
+  {
+   "raw": "Pulpen Pilot",
+   "source": "catalog",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "PLPN PILOT",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.3808676298354575,
+   "needsReview": false
+  },
+  {
+   "raw": "PULPENPILOT",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.3702203039495107,
+   "needsReview": false
+  },
+  {
+   "raw": "Pensil Warna Faber-Castell",
+   "source": "catalog",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "PNSL WARNA FABER-CASTELL",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.8615500170891922,
+   "needsReview": false
+  },
+  {
+   "raw": "PENSIL WARNA FABER-C",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.8950541352380049,
+   "needsReview": false
+  },
+  {
+   "raw": "PENSIL WARNA FABER",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.8950541352380049,
+   "needsReview": false
+  },
+  {
+   "raw": "2 PNSL WARNA FABER",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.8267965274838388,
+   "needsReview": false
+  },
+  {
+   "raw": "PENSIL WARNA",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.8367327382614939,
+   "needsReview": false
+  },
+  {
+   "raw": "PENSIL WARNA FABER-CASTE",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.8889761761315874,
+   "needsReview": false
+  },
+  {
+   "raw": "PENSIL WARNA FAB",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.8645888301908878,
+   "needsReview": false
+  },
+  {
+   "raw": "Isi Staples",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.3329658007043595,
+   "needsReview": true
+  },
+  {
+   "raw": "ISI STPLS",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.5108347024619367,
+   "needsReview": false
+  },
+  {
+   "raw": "73114973 ISI STPLS",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.5108347024619367,
+   "needsReview": false
+  },
+  {
+   "raw": "Paper Clip Joyko",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.45284804488096847,
+   "needsReview": false
+  },
+  {
+   "raw": "PAPERCLIPJOYKO",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.1774129488824866,
+   "needsReview": true
+  },
+  {
+   "raw": "PAPER CLIP JOY",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.20749193440449912,
+   "needsReview": true
+  },
+  {
+   "raw": "PAPER JOYKO",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.30788741756591076,
+   "needsReview": true
+  },
+  {
+   "raw": "PAPER CLIP",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.2525318302761815,
+   "needsReview": true
+  },
+  {
+   "raw": "Map Plastik",
+   "source": "catalog",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "Formula Sikat Gigi",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.6065430786020495,
+   "needsReview": false
+  },
+  {
+   "raw": "FORMULA SIKAT GG",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.23325060213892776,
+   "needsReview": true
+  },
+  {
+   "raw": "FORMULA SIKAT GGI",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.42728878674963244,
+   "needsReview": false
+  },
+  {
+   "raw": "FORMULA GIGI",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.39221666552247586,
+   "needsReview": false
+  },
+  {
+   "raw": "FRMLA SIKAT GIGI",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.8176023212289601,
+   "needsReview": false
+  },
+  {
+   "raw": "FORMULA SIKAT",
+   "source": "model",
+   "topLabel": "Bayi & Anak",
+   "categoryId": 9,
+   "confidence": 0.21878113254840909,
+   "needsReview": true
+  },
+  {
+   "raw": "FORMULASIKAT GIGI",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.6820737232294876,
+   "needsReview": false
+  },
+  {
+   "raw": "Dove Body Wash",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.9598914438984237,
+   "needsReview": false
+  },
+  {
+   "raw": "DOVE WASH",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.7844589192812514,
+   "needsReview": false
+  },
+  {
+   "raw": "DOVE BODY",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.927410898610778,
+   "needsReview": false
+  },
+  {
+   "raw": "DOVEBODY WASH",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.8790363002501604,
+   "needsReview": false
+  },
+  {
+   "raw": "Head & Shoulders Shampoo",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.7699736860873664,
+   "needsReview": false
+  },
+  {
+   "raw": "HEAD & SHLDRS SHMPO",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.7165980511545728,
+   "needsReview": false
+  },
+  {
+   "raw": "HEAD & SHOULDERSSHAMPOO",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.7019144797163656,
+   "needsReview": false
+  },
+  {
+   "raw": "HEAD & SHOULDERS",
+   "source": "catalog",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "HEAD & SHAMPOO",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.6936483237526374,
+   "needsReview": false
+  },
+  {
+   "raw": "HEAD & SHOULDERS S",
+   "source": "catalog",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "HEAD & SHOULDERS SHA",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.391100898433333,
+   "needsReview": false
+  },
+  {
+   "raw": "HEAD & SHOULDERS SHMP",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.7050024555622555,
+   "needsReview": false
+  },
+  {
+   "raw": "Rejoice Shampoo",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.8144640641953496,
+   "needsReview": false
+  },
+  {
+   "raw": "Gudang Garam Surya 12",
+   "source": "model",
+   "topLabel": "Rokok & Tembakau",
+   "categoryId": 9,
+   "confidence": 0.9409979843688653,
+   "needsReview": false
+  },
+  {
+   "raw": "GUDANG GARAM SUR",
+   "source": "model",
+   "topLabel": "Rokok & Tembakau",
+   "categoryId": 9,
+   "confidence": 0.8991449764556787,
+   "needsReview": false
+  },
+  {
+   "raw": "GUDANG SURYA 12",
+   "source": "model",
+   "topLabel": "Rokok & Tembakau",
+   "categoryId": 9,
+   "confidence": 0.9188629972296802,
+   "needsReview": false
+  },
+  {
+   "raw": "GUDANG GARAM 12",
+   "source": "catalog",
+   "topLabel": "Rokok & Tembakau",
+   "categoryId": 9,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "Gudang Garam Filter International",
+   "source": "model",
+   "topLabel": "Rokok & Tembakau",
+   "categoryId": 9,
+   "confidence": 0.9201315049643431,
+   "needsReview": false
+  },
+  {
+   "raw": "GUDANG GARAM F",
+   "source": "catalog",
+   "topLabel": "Rokok & Tembakau",
+   "categoryId": 9,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "GUDANG GARAM FILTE",
+   "source": "model",
+   "topLabel": "Rokok & Tembakau",
+   "categoryId": 9,
+   "confidence": 0.9090186700942756,
+   "needsReview": false
+  },
+  {
+   "raw": "GUDANG GARAM FILTER",
+   "source": "model",
+   "topLabel": "Rokok & Tembakau",
+   "categoryId": 9,
+   "confidence": 0.9655859375673993,
+   "needsReview": false
+  },
+  {
+   "raw": "GUDANG GARAM FIL",
+   "source": "model",
+   "topLabel": "Rokok & Tembakau",
+   "categoryId": 9,
+   "confidence": 0.8561085738330152,
+   "needsReview": false
+  },
+  {
+   "raw": "GUDANG GARAM FILTER INTRNTNL",
+   "source": "model",
+   "topLabel": "Rokok & Tembakau",
+   "categoryId": 9,
+   "confidence": 0.9371378288629577,
+   "needsReview": false
+  },
+  {
+   "raw": "GUDANG GARAM FILTERINTERNATIONAL",
+   "source": "model",
+   "topLabel": "Rokok & Tembakau",
+   "categoryId": 9,
+   "confidence": 0.8804008746554431,
+   "needsReview": false
+  },
+  {
+   "raw": "GUDANG GARAM INTERNATIONAL",
+   "source": "model",
+   "topLabel": "Rokok & Tembakau",
+   "categoryId": 9,
+   "confidence": 0.8165166401993561,
+   "needsReview": false
+  },
+  {
+   "raw": "LA Lights",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.20025558638458169,
+   "needsReview": true
+  },
+  {
+   "raw": "LALIGHTS",
+   "source": "model",
+   "topLabel": "Pendidikan & ATK",
+   "categoryId": 9,
+   "confidence": 0.28117914666525784,
+   "needsReview": true
+  },
+  {
+   "raw": "Camel Filters",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.17794849915883568,
+   "needsReview": true
+  },
+  {
+   "raw": "CAMEL FLTRS",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.19103656281549947,
+   "needsReview": true
+  },
+  {
+   "raw": "CAMELFILTERS",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.14666592678731563,
+   "needsReview": true
+  },
+  {
+   "raw": "Esse Change",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.2623859136281026,
+   "needsReview": true
+  },
+  {
+   "raw": "ESSECHANGE",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.22285756420791222,
+   "needsReview": true
+  },
+  {
+   "raw": "94941210 Esse Change",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.2623859136281026,
+   "needsReview": true
+  },
+  {
+   "raw": "Sunlight Sabun Cuci Piring",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.8214051898436249,
+   "needsReview": false
+  },
+  {
+   "raw": "SUNLIGHT SABUN",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.40340793508353495,
+   "needsReview": false
+  },
+  {
+   "raw": "SUNLIGHTSABUNCUCIPIRING",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.4088309412214612,
+   "needsReview": false
+  },
+  {
+   "raw": "SUNLIGHT SABUN C",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.40340793508353495,
+   "needsReview": false
+  },
+  {
+   "raw": "SUNLIGHT SB CCI PIRING",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.8669768751857979,
+   "needsReview": false
+  },
+  {
+   "raw": "SUNLIGHT SBN CUCI PI",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.2921976244838034,
+   "needsReview": true
+  },
+  {
+   "raw": "SUNLIGHT SBN CCI PIRING",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.8557497505004213,
+   "needsReview": false
+  },
+  {
+   "raw": "SNLGHT SABUN CUCI PIRING",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.8381219368210103,
+   "needsReview": false
+  },
+  {
+   "raw": "Hit Aerosol",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.22973039091906625,
+   "needsReview": true
+  },
+  {
+   "raw": "HITAEROSOL",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.1683872072451402,
+   "needsReview": true
+  },
+  {
+   "raw": "HIT ARSL",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.14978901308786113,
+   "needsReview": true
+  },
+  {
+   "raw": "Fumakilla Obat Nyamuk Bakar",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.42094283376336045,
+   "needsReview": false
+  },
+  {
+   "raw": "FUMAKILLA OBT NY",
+   "source": "model",
+   "topLabel": "Kesehatan",
+   "categoryId": 5,
+   "confidence": 0.30505810955993684,
+   "needsReview": true
+  },
+  {
+   "raw": "FUMAKILLA OBT",
+   "source": "model",
+   "topLabel": "Kesehatan",
+   "categoryId": 5,
+   "confidence": 0.6181621419748035,
+   "needsReview": false
+  },
+  {
+   "raw": "FUMAKILLA OBAT",
+   "source": "model",
+   "topLabel": "Kesehatan",
+   "categoryId": 5,
+   "confidence": 0.6833636269657407,
+   "needsReview": false
+  },
+  {
+   "raw": "FUMAKILLA OBT NYAMUK BAKAR",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.4061314454762481,
+   "needsReview": false
+  },
+  {
+   "raw": "FUMAKILLA OBAT NYAMUK",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.6015563938883107,
+   "needsReview": false
+  },
+  {
+   "raw": "FUMAKILLA NYAMUK BAKAR",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.46305722183419146,
+   "needsReview": false
+  },
+  {
+   "raw": "FUMAKILLA OBAT NYAMUK BKR",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.46290443957917,
+   "needsReview": false
+  },
+  {
+   "raw": "Kain Lap Microfiber",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.45081451396101996,
+   "needsReview": false
+  },
+  {
+   "raw": "PLN Mobile Token",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.7314863157152507,
+   "needsReview": false
+  },
+  {
+   "raw": "PLN TOKEN",
+   "source": "catalog",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.9,
+   "needsReview": false
+  },
+  {
+   "raw": "PLN MOBILE",
+   "source": "model",
+   "topLabel": "Hiburan & Hobi",
+   "categoryId": 9,
+   "confidence": 0.2821618290120551,
+   "needsReview": true
+  },
+  {
+   "raw": "PLN MOBILE TOK",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.34219623992051296,
+   "needsReview": true
+  },
+  {
+   "raw": "Biznet Home Internet",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.6047765059492364,
+   "needsReview": false
+  },
+  {
+   "raw": "2 BIZNET HOME IN",
+   "source": "model",
+   "topLabel": "Kesehatan",
+   "categoryId": 5,
+   "confidence": 0.23836675993665773,
+   "needsReview": true
+  },
+  {
+   "raw": "BIZNET HOME INTERN",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.36959606685889934,
+   "needsReview": true
+  },
+  {
+   "raw": "BIZNET HOME INTE",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.2828556848815541,
+   "needsReview": true
+  },
+  {
+   "raw": "BIZNET HOME",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.24363200001817267,
+   "needsReview": true
+  },
+  {
+   "raw": "BIZNET INTERNET",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.7378593191241749,
+   "needsReview": false
+  },
+  {
+   "raw": "BIZNET HOME INTRNT",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.20995596473929312,
+   "needsReview": true
+  },
+  {
+   "raw": "Tagihan Telepon Telkom",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.9877315217135048,
+   "needsReview": false
+  },
+  {
+   "raw": "TGH TELEPON TELKOM",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.9476128915054506,
+   "needsReview": false
+  },
+  {
+   "raw": "TAGIHAN TELEPON",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.9326768229557277,
+   "needsReview": false
+  },
+  {
+   "raw": "TAGIHANTELEPONTELKOM",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.7040845039297297,
+   "needsReview": false
+  },
+  {
+   "raw": "TAGIHAN TELEPON TELK",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.9308494325772809,
+   "needsReview": false
+  },
+  {
+   "raw": "TGH TELEPON TELK",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.7068008073345042,
+   "needsReview": false
+  },
+  {
+   "raw": "TGHN TLPN TELKOM",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.9721361119445255,
+   "needsReview": false
+  },
+  {
+   "raw": "TAGIHAN TELKOM",
+   "source": "catalog",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "612388480877 TAGIHANTELEPONTELKOM",
+   "source": "model",
+   "topLabel": "Tagihan & Utilitas",
+   "categoryId": 9,
+   "confidence": 0.7040845039297297,
+   "needsReview": false
+  },
+  {
+   "raw": "Pertamax Turbo",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.7078704348483474,
+   "needsReview": false
+  },
+  {
+   "raw": "PERTAMAXTURBO",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.2983414291440489,
+   "needsReview": true
+  },
+  {
+   "raw": "PRTMX TURBO",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.3580809712044356,
+   "needsReview": true
+  },
+  {
+   "raw": "Dexlite",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.3136536626423298,
+   "needsReview": true
+  },
+  {
+   "raw": "DXLTE",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.20464715329738575,
+   "needsReview": true
+  },
+  {
+   "raw": "Pertamina Dex",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.7479932466446436,
+   "needsReview": false
+  },
+  {
+   "raw": "PRTMNA DEX",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.20041499216329994,
+   "needsReview": true
+  },
+  {
+   "raw": "30586874 PRTMNA DEX",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.20041499216329994,
+   "needsReview": true
+  },
+  {
+   "raw": "Shell V-Power Nitro+",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.3337160257494382,
+   "needsReview": true
+  },
+  {
+   "raw": "SHELL V-POWER NITR",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.34628064483429716,
+   "needsReview": true
+  },
+  {
+   "raw": "SHELL NITRO+",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.4635118503299822,
+   "needsReview": false
+  },
+  {
+   "raw": "SHELL V-POWER",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.35591743509521717,
+   "needsReview": true
+  },
+  {
+   "raw": "SHELL V-POWER NI",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.29608497742991297,
+   "needsReview": true
+  },
+  {
+   "raw": "SHELLV-POWER NITRO+",
+   "source": "model",
+   "topLabel": "Elektronik",
+   "categoryId": 7,
+   "confidence": 0.47028407800282523,
+   "needsReview": false
+  },
+  {
+   "raw": "Parkir Motor",
+   "source": "catalog",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "PARKIR MTR",
+   "source": "catalog",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "PRKR MOTOR",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.9705307830427818,
+   "needsReview": false
+  },
+  {
+   "raw": "1 PRK MTR",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.9188245628712955,
+   "needsReview": false
+  },
+  {
+   "raw": "PRK MOTOR",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.9645236293122654,
+   "needsReview": false
+  },
+  {
+   "raw": "PRKR MTR",
+   "source": "model",
+   "topLabel": "Transportasi",
+   "categoryId": 6,
+   "confidence": 0.9417771629293465,
+   "needsReview": false
+  },
+  {
+   "raw": "",
+   "source": "fallback",
+   "topLabel": "Perlu Review",
+   "categoryId": 9,
+   "confidence": 0.0,
+   "needsReview": true
+  },
+  {
+   "raw": "***",
+   "source": "fallback",
+   "topLabel": "Perlu Review",
+   "categoryId": 9,
+   "confidence": 0.0,
+   "needsReview": true
+  },
+  {
+   "raw": "   ",
+   "source": "fallback",
+   "topLabel": "Perlu Review",
+   "categoryId": 9,
+   "confidence": 0.0,
+   "needsReview": true
+  },
+  {
+   "raw": "12345",
+   "source": "fallback",
+   "topLabel": "Perlu Review",
+   "categoryId": 9,
+   "confidence": 0.0,
+   "needsReview": true
+  },
+  {
+   "raw": "AQUA 600ML",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.9853971944058566,
+   "needsReview": false
+  },
+  {
+   "raw": "BERAS RAMOS 5KG",
+   "source": "catalog",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "TEH KOTAK",
+   "source": "catalog",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "PLASTIK 25",
+   "source": "catalog",
+   "topLabel": "Lainnya",
+   "categoryId": 9,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "mie instan goreng",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.993064836441069,
+   "needsReview": false
+  },
+  {
+   "raw": "SEPATU SNEAKERS",
+   "source": "model",
+   "topLabel": "Pakaian & Fashion",
+   "categoryId": 8,
+   "confidence": 0.9060192446492091,
+   "needsReview": false
+  },
+  {
+   "raw": "🛒🧾💸",
+   "source": "fallback",
+   "topLabel": "Perlu Review",
+   "categoryId": 9,
+   "confidence": 0.0,
+   "needsReview": true
+  },
+  {
+   "raw": "mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan goreng mie instan gor",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.993311193535437,
+   "needsReview": false
+  },
+  {
+   "raw": "SABUN\tLIFEBUOY\n2 pcs",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.8035538720541482,
+   "needsReview": false
+  },
+  {
+   "raw": "Rp 15.000 Sabun",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.8035538720541482,
+   "needsReview": false
+  },
+  {
+   "raw": "bulgogi rice premium",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.6908738498625296,
+   "needsReview": false
+  },
+  {
+   "raw": "xyzzy",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.20443224335287505,
+   "needsReview": true
+  },
+  {
+   "raw": "aqua club 600ml",
+   "source": "catalog",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 1.0,
+   "needsReview": false
+  },
+  {
+   "raw": "sabun lifebuoy",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.8035538720541482,
+   "needsReview": false
+  },
+  {
+   "raw": "kapal api",
+   "source": "model",
+   "topLabel": "Minuman",
+   "categoryId": 2,
+   "confidence": 0.9650777174330015,
+   "needsReview": false
+  },
+  {
+   "raw": "bim0li",
+   "source": "catalog",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.8,
+   "needsReview": false
+  },
+  {
+   "raw": "mie instan goreng extra",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.9641134454102863,
+   "needsReview": false
+  },
+  {
+   "raw": "wipoll",
+   "source": "model",
+   "topLabel": "Rumah Tangga",
+   "categoryId": 3,
+   "confidence": 0.27496710035577554,
+   "needsReview": true
+  },
+  {
+   "raw": "sabunn",
+   "source": "model",
+   "topLabel": "Perawatan Diri",
+   "categoryId": 4,
+   "confidence": 0.4641177588372194,
+   "needsReview": false
+  },
+  {
+   "raw": "indomiee",
+   "source": "model",
+   "topLabel": "Makanan",
+   "categoryId": 1,
+   "confidence": 0.43982730841384965,
+   "needsReview": false
+  }
+ ]
+}

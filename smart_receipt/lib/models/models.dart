@@ -12,7 +12,10 @@ export 'categories.dart'
         kCategoryNameForId;
 
 /// Formats an integer amount as Indonesian Rupiah, e.g. 1420000 -> "Rp1.420.000".
-String rupiah(int value) {
+///
+/// [symbol] follows the user's Settings choice; the default keeps the value
+/// `Rp` for every caller that does not care (tests, fixtures).
+String rupiah(int value, {String symbol = 'Rp'}) {
   final String digits = value.abs().toString();
   final StringBuffer buffer = StringBuffer();
   for (int i = 0; i < digits.length; i++) {
@@ -21,7 +24,7 @@ String rupiah(int value) {
     }
     buffer.write(digits[i]);
   }
-  return '${value < 0 ? '-' : ''}Rp$buffer';
+  return '${value < 0 ? '-' : ''}$symbol$buffer';
 }
 
 const List<String> _kMonths = <String>[
@@ -34,11 +37,24 @@ String _two(int v) => v.toString().padLeft(2, '0');
 /// e.g. 13 Sep 2026
 String formatDate(DateTime d) => '${d.day} ${_kMonths[d.month - 1]} ${d.year}';
 
+/// e.g. Sep 2026
+String formatMonth(DateTime d) => '${_kMonths[d.month - 1]} ${d.year}';
+
+/// Drops the time of day, so a stamp can be compared per calendar day.
+///
+/// Filtering by date has to work this way: the receipt carries the time it was
+/// printed, while a date picker hands back midnight.
+DateTime dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// True when both stamps fall on the same calendar day, whatever their time.
+bool sameDay(DateTime a, DateTime b) => dayOnly(a) == dayOnly(b);
+
 /// e.g. 13 Sep 2026 • 19:14
 String formatDateTime(DateTime d) =>
     '${formatDate(d)} • ${_two(d.hour)}:${_two(d.minute)}';
 
-/// A product category used by the TF-IDF + Naive Bayes classifier.
+/// A product category used by the on-device classifier: logistic regression
+/// (softmax) over a word + char_wb TF-IDF union, reached via `ItemClassifier`.
 class Category {
   const Category({required this.name, required this.icon, required this.color});
 
@@ -117,11 +133,19 @@ class Transaction {
     required this.store,
     required this.date,
     required this.items,
+    this.receiptId,
     this.paymentMethod = 'Tunai',
     this.imagePath,
   });
 
   final String id;
+
+  /// Primary key of the `receipts` row this came from.
+  ///
+  /// [id] is only the display code (`TRX007`); writes to SQLite need the real
+  /// key. Null for a transaction that is not persisted (preview, tests).
+  final int? receiptId;
+
   final String store;
   final DateTime date;
   final List<TransactionItem> items;

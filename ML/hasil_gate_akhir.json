@@ -1,0 +1,50 @@
+{
+ "_comment": "Angka gate akhir pada 182 item CORD test asli, diukur oleh ML/gate_akhir.py. `shipped` = artefak kiriman lewat replay model telanjang (tanpa katalog). `shipped_orchestrator_catalog` = jalur aplikasi (normalisasi -> katalog -> model -> fallback), sama dengan uji Dart `gate CORD`. `eval_recipe_seed1` = lr_union dilatih ulang train saja seed=1 (resep 0,841 di hasil_perbandingan_model.csv), bukan artefak kiriman. `nb_baseline` = nb_char resep lama. Definisi macro-F1 ada di _definitions; `gates` mencatat deviasi lantai 0,40 secara jujur.",
+ "_definitions": {
+  "macro_f1_9_all_classes": "macro-F1 atas kesembilan kategori aplikasi; kategori yang tidak muncul di gold maupun prediksi menyumbang F1 = 0. Definisi lantai rencana.",
+  "macro_f1_9_present_classes": "macro-F1 hanya atas kategori yang muncul di gold (5 dari 9: Makanan, Minuman, Rumah Tangga, Kesehatan, Pakaian).",
+  "macro_f1_9_observed_classes": "macro-F1 atas gabungan label gold+prediksi (default sklearn). Ini definisi kolom real_macro_f1_9 di hasil_perbandingan_model.csv.",
+  "review_threshold": 0.37,
+  "review_threshold_note": "Varian eval memakai ambang artefak kiriman (0,37) agar cakupan/akurasi diterima sebanding; ambang itu dikalibrasi pada validasi untuk artefak produksi, bukan untuk NB."
+ },
+ "cord_n": 182,
+ "shipped": {
+  "accuracy_9": 0.8021978021978022,
+  "macro_f1_9_all_classes": 0.39313618282381646,
+  "macro_f1_9_present_classes": 0.7076451290828697,
+  "macro_f1_9_observed_classes": 0.3931361828238165,
+  "review_coverage": 0.7362637362637363,
+  "accepted_accuracy": 0.917910447761194
+ },
+ "shipped_orchestrator_catalog": {
+  "accuracy_9": 0.7967032967032966,
+  "macro_f1_9_all_classes": 0.3836953694614345,
+  "macro_f1_9_present_classes": 0.6906516650305822,
+  "macro_f1_9_observed_classes": 0.3836953694614345,
+  "review_coverage": 0.7362637362637363,
+  "accepted_accuracy": 0.9104477611940298
+ },
+ "eval_recipe_seed1": {
+  "accuracy_9": 0.8406593406593407,
+  "macro_f1_9_all_classes": 0.38617977731698283,
+  "macro_f1_9_present_classes": 0.6951235991705692,
+  "macro_f1_9_observed_classes": 0.3861797773169829,
+  "review_coverage": 0.7252747252747253,
+  "accepted_accuracy": 0.9090909090909091
+ },
+ "nb_baseline": {
+  "accuracy_9": 0.7142857142857143,
+  "macro_f1_9_all_classes": 0.2878123392836682,
+  "macro_f1_9_present_classes": 0.5180622107106027,
+  "macro_f1_9_observed_classes": 0.3237888816941267,
+  "review_coverage": 0.9725274725274725,
+  "accepted_accuracy": 0.7288135593220338
+ },
+ "gates": {
+  "cord_accuracy_9_min": 0.78,
+  "cord_accuracy_9_status": "PASS — artefak kiriman 0.8022 (model telanjang) / 0.7967 (orkestrator dengan katalog)",
+  "macro_f1_9_min": 0.4,
+  "macro_f1_9_status": "MISSED — lihat catatan",
+  "macro_f1_9_note": "Lantai 0,40 TIDAK terpenuhi pada definisi all-classes: artefak kiriman 0.3931, resep eval seed=1 0.3862. Ini deviasi yang dicatat, bukan lulus. Penyebabnya struktural: hanya 5 dari 9 kategori aplikasi muncul di 182 baris CORD test (Makanan, Minuman, Rumah Tangga, Kesehatan, Pakaian), sehingga 4 kelas lain (Elektronik, Transportasi, Perawatan Diri, Lainnya) tidak punya true positive dan F1-nya 0. Pada definisi present-classes, lr_union resep eval mencapai 0.6951 vs baseline NB 0.5181 (+0.1771); artefak kiriman 0.7076. Kenaikan itu nyata, tetapi tidak boleh dipakai untuk mengklaim lantai 0,40 terpenuhi. Catatan definisi: 0,3238 untuk nb_char di hasil_perbandingan_model.csv adalah observed/union (8 kelas); nilai all-classes nb_char 0.2878."
+ }
+}

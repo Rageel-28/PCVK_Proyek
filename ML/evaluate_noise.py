@@ -1,18 +1,30 @@
-"""Evaluasi ketahanan noise OCR untuk model v2 (metode sama dengan notebook).
+"""Evaluasi ketahanan noise OCR untuk model produksi.
 
 Noise diterapkan pada teks MENTAH (receipt_text), lalu diproses dengan
-preprocessing Flutter sebelum prediksi. Data uji memakai seed=8 dan produk
-yang sudah dikenal memakai seed=9, persis seperti di notebook.
+preprocessing Flutter (`preprocessing.TextPreprocessor`) sebelum prediksi.
+Data uji memakai seed=8 dan produk yang sudah dikenal memakai seed=9, persis
+seperti di notebook.
+
+Contoh:
+  python evaluate_noise.py \
+      --model model_kategori_linear.joblib \
+      --dataset-json model_kategori_linear.json
 """
+from __future__ import annotations
+
 import argparse
+import json
 import random
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, f1_score
 
-from train_real_model import FlutterPreprocessor
+import export_linear as E
+import training as T
+from preprocessing import TextPreprocessor
 
 CONFUSABLE = {
     "i": ["l", "1", "j"], "l": ["i", "1"], "o": ["0", "c"], "0": ["o"], "s": ["5"],
@@ -22,6 +34,7 @@ CONFUSABLE = {
 
 
 def add_ocr_noise(teks: str, rng: random.Random, p: float = 0.08) -> str:
+    """Tukar huruf mirip, hapus, gandakan, atau tukar posisi secara acak."""
     out, i = [], 0
     while i < len(teks):
         ch = teks[i]
@@ -42,7 +55,9 @@ def add_ocr_noise(teks: str, rng: random.Random, p: float = 0.08) -> str:
     return "".join(out)
 
 
-def versi_noise(frame: pd.DataFrame, seed: int, p_min: float = 0.04, p_max: float = 0.15) -> pd.DataFrame:
+def versi_noise(
+    frame: pd.DataFrame, seed: int, p_min: float = 0.04, p_max: float = 0.15
+) -> pd.DataFrame:
     rng = random.Random(seed)
     out = frame.copy()
     out["receipt_text"] = [
@@ -51,35 +66,105 @@ def versi_noise(frame: pd.DataFrame, seed: int, p_min: float = 0.04, p_max: floa
     return out
 
 
+def load_model(path: Path):
+    """Muat model: `.joblib` (sklearn) atau `.json` (artefak linear).
+
+    JSON tidak berisi objek Python, jadi prediksinya dijalankan lewat
+    `export_linear` — oracle yang sama dengan mesin Dart.
+    """
+    if path.suffix == ".json":
+        return _LinearJsonModel(json.loads(path.read_text(encoding="utf-8")))
+    return joblib.load(path)
+
+
+class _LinearJsonModel:
+    """Adaptor minimal agar artefak JSON bisa dipakai skrip diagnostik ini.
+
+    `predict()` di bawah sudah menormalkan teks sekali, jadi adaptor memakai
+    `_replay_normalized` — jangan menormalkan dua kali (lihat catatan
+    non-idempotensi `TextPreprocessor` di laporan Task 4).
+    """
+
+    def __init__(self, payload: dict):
+        self.payload = payload
+        self.classes_ = np.asarray(payload["classes"])
+
+    def predict_proba(self, texts) -> np.ndarray:
+        return np.vstack(
+            [E._replay_normalized(self.payload, str(text)) for text in texts]
+        )
+
+    def predict(self, texts) -> np.ndarray:
+        return self.classes_[self.predict_proba(texts).argmax(axis=1)]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--base", type=Path, default=Path("Dataset_SmartReceipt_Sintetis.csv"))
-    parser.add_argument("--model", type=Path, default=Path("model_kategori_produk_v2.joblib"))
-    parser.add_argument("--rules", type=Path, default=Path("../smart_receipt/assets/text_normalization_id.json"))
+    parser.add_argument(
+        "--base", type=Path, default=Path("Dataset_SmartReceipt_Sintetis.csv")
+    )
+    parser.add_argument(
+        "--model", type=Path, default=Path("model_kategori_linear.json")
+    )
+    parser.add_argument(
+        "--dataset-json",
+        type=Path,
+        default=None,
+        help=(
+            "Model JSON untuk cakupan ambang review (probabilitas top-1); "
+            "default memakai --model bila itu JSON."
+        ),
+    )
+    parser.add_argument("--rules", type=Path, default=None)
     args = parser.parse_args()
+    if args.dataset_json is None and args.model.suffix == ".json":
+        args.dataset_json = args.model
 
-    pre = FlutterPreprocessor(args.rules)
-    model = joblib.load(args.model)
+    pre = TextPreprocessor(args.rules)
+    model = load_model(args.model)
     df = pd.read_csv(args.base)
-    train = df[df["split"] == "train"]
-    test = df[df["split"] == "test"]
+
+    # Split + leakage guard yang sama dengan pelatihan, supaya angka di sini
+    # bisa dibandingkan langsung dengan README.
+    _train, _val, test = T.split_dataset(df, pre)
+    train_raw = df[df["split"] == "train"]
+
+    review_threshold = None
+    if args.dataset_json and args.dataset_json.exists():
+        review_threshold = json.loads(
+            args.dataset_json.read_text(encoding="utf-8")
+        ).get("review_threshold")
 
     def predict(frame: pd.DataFrame):
         texts = frame["receipt_text"].map(pre.normalize)
         mask = texts.str.len() > 0
         texts, labels = texts[mask], frame["kategori"][mask]
         pred = model.predict(texts)
-        return labels, pred
+        return labels, pred, texts
 
     for name, frame in (
         ("teks bersih (test)", test),
         ("noise OCR (test, seed=8)", versi_noise(test, seed=8)),
-        ("produk dikenal + noise (seed=9, n=1000)",
-         versi_noise(train.sample(1000, random_state=42), seed=9)),
+        (
+            "produk dikenal + noise (seed=9, n=1000)",
+            versi_noise(train_raw.sample(1000, random_state=42), seed=9),
+        ),
     ):
-        labels, pred = predict(frame)
-        print(f"{name}: n={len(labels)}, accuracy={accuracy_score(labels, pred):.3f}, "
-              f"macro_f1={f1_score(labels, pred, average='macro'):.3f}")
+        labels, pred, texts = predict(frame)
+        print(
+            f"{name}: n={len(labels)}, accuracy={accuracy_score(labels, pred):.3f}, "
+            f"macro_f1={f1_score(labels, pred, average='macro'):.3f}"
+        )
+        if review_threshold is not None:
+            confidence = model.predict_proba(texts).max(axis=1)
+            accepted = confidence >= review_threshold
+            if accepted.any():
+                correct = (pred == labels.to_numpy())
+                print(
+                    f"    review threshold {review_threshold}: "
+                    f"coverage={accepted.mean():.1%}, "
+                    f"accuracy_diterima={correct[accepted].mean():.1%}"
+                )
 
 
 if __name__ == "__main__":

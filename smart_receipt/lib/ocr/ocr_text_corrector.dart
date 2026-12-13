@@ -41,6 +41,7 @@ OcrRawResult correctOcrText(OcrRawResult raw) {
         top: line.top,
         right: line.right,
         bottom: line.bottom,
+        confidence: line.confidence,
       ),
   ];
 

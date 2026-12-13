@@ -36,11 +36,13 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
         source: source,
         // The camera is framed tightly, so a 2400px cap keeps memory in check
         // without hurting legibility. A gallery photo is full-resolution and the
-        // receipt may occupy only part of it: letting the picker downscale it
-        // would shrink the print twice (once here, once in preprocessing) and
-        // destroy the detail OCR needs. The preprocessor resizes it properly.
-        maxWidth: fromGallery ? null : 2400,
-        maxHeight: fromGallery ? null : 2400,
+        // receipt may occupy only part of it, so it is capped higher than a
+        // capture — but still at the preprocessor's own limit (3000px), because
+        // anything larger is resized away before OCR. Capping here instead of
+        // after decode avoids holding a 16+ MP bitmap in memory, which is what
+        // makes a modern phone photo fail on a memory-tight device.
+        maxWidth: fromGallery ? 3000 : 2400,
+        maxHeight: fromGallery ? 3000 : 2400,
         imageQuality: fromGallery ? 100 : 92,
       );
       if (picked == null) {
@@ -143,7 +145,6 @@ class _ScanReceiptScreenState extends State<ScanReceiptScreen> {
         bottom: false,
         child: Column(
           children: <Widget>[
-            const AppStatusBar(),
             AppTopBar(
               title: 'Scan Struk',
               subtitle: 'Ambil foto struk belanja',

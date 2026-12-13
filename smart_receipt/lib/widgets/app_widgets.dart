@@ -3,20 +3,6 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../models/models.dart';
 
-/// iOS-style status bar used across every screen for visual consistency.
-class AppStatusBar extends StatelessWidget {
-  const AppStatusBar({super.key, this.time = ''});
-
-  final String time;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 0, 0, 0),
-    );
-  }
-}
-
 /// Screen title bar with optional back button and trailing actions.
 class AppTopBar extends StatelessWidget {
   const AppTopBar({
@@ -115,28 +101,24 @@ class SectionHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.trailing,
-    this.showAccent = true,
   });
 
   final String title;
   final Widget? trailing;
-  final bool showAccent;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: <Widget>[
-        if (showAccent) ...<Widget>[
-          Container(
-            width: 6,
-            height: 20,
-            decoration: BoxDecoration(
-              color: AppColors.orange,
-              borderRadius: BorderRadius.circular(3),
-            ),
+        Container(
+          width: 6,
+          height: 20,
+          decoration: BoxDecoration(
+            color: AppColors.orange,
+            borderRadius: BorderRadius.circular(3),
           ),
-          const SizedBox(width: 10),
-        ],
+        ),
+        const SizedBox(width: 10),
         Expanded(
           child: Text(
             title,
@@ -552,6 +534,71 @@ class _ScanButton extends StatelessWidget {
               size: 24,
               color: AppColors.onButton,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small label above a field inside a bottom sheet.
+class SheetLabel extends StatelessWidget {
+  const SheetLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textLabel,
+      ),
+    );
+  }
+}
+
+/// Rounded pill used for chips that select one option out of many.
+///
+/// Same shape in the history filter row and inside the filter sheet, so a
+/// category and a date preset do not look like two different kinds of control.
+class FilterPill extends StatelessWidget {
+  const FilterPill({
+    super.key,
+    required this.label,
+    required this.active,
+    required this.onTap,
+    this.height = 36,
+  });
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: height,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 15),
+        decoration: BoxDecoration(
+          color: active ? AppColors.buttonBg : AppColors.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: active ? AppColors.buttonBg : AppColors.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: active ? AppColors.onButton : AppColors.textLabel,
           ),
         ),
       ),

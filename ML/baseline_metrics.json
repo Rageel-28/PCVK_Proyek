@@ -1,0 +1,21 @@
+{
+  "synthetic_acc_15": 0.721,
+  "synthetic_acc_9": 0.771,
+  "real_acc_15": 0.714,
+  "real_acc_9": 0.714,
+  "real_macro_f1_9": 0.324,
+  "review_coverage": 0.698,
+  "review_accuracy": 0.843,
+  "meta": {
+    "description": "Baseline Naive Bayes terukur ulang saat pemulihan pipeline (Task 1). review_* diukur pada test set struk asli (n=182).",
+    "real_test_n": 182,
+    "synthetic_test_n": 781,
+    "review_margin": 4.0,
+    "preprocessing_version": "flutter_id_v1",
+    "command": "train_real_model.py --base Dataset_SmartReceipt_Sintetis.csv --catalog Dataset_Katalog_Indonesia_Sintetis_v1.csv --real-train real_struk_train.csv --real-test real_struk_indonesia.csv",
+    "python": "3.14.4",
+    "scikit_learn": "1.9.1",
+    "pandas": "3.1.1",
+    "measured_at": "2026-11-23"
+  }
+}

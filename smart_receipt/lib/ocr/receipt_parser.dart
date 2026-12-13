@@ -12,14 +12,20 @@ class ParsedReceipt {
     required this.paymentMethod,
     int? itemsTotal,
     this.discountTotal = 0,
+    this.taxTotal = 0,
     this.totalFromReceipt = false,
     this.source = 'teks',
     List<String>? rowDump,
     List<String>? warnings,
+    List<String>? candidateSources,
+    List<int>? candidateScores,
+    this.rejectedWithoutNumbers = 0,
   })  : itemsTotal = itemsTotal ??
             items.fold<int>(0, (int sum, ParsedItem i) => sum + i.subtotal),
         rowDump = rowDump ?? const <String>[],
-        warnings = warnings ?? const <String>[];
+        warnings = warnings ?? const <String>[],
+        candidateSources = candidateSources ?? const <String>[],
+        candidateScores = candidateScores ?? const <int>[];
 
   /// Merchant name.
   final String store;
@@ -43,6 +49,9 @@ class ParsedReceipt {
   /// Sum of receipt-level discounts (always positive).
   final int discountTotal;
 
+  /// Tax added on top of items (`PPN`, `PB1`, `TAX`), always positive.
+  final int taxTotal;
+
   /// True when [total] came from a `TOTAL` line instead of being computed.
   final bool totalFromReceipt;
 
@@ -54,6 +63,11 @@ class ParsedReceipt {
 
   /// Non-fatal problems worth surfacing to the user.
   final List<String> warnings;
+
+  /// Diagnostics: reconstruction sources and scores of candidates evaluated.
+  final List<String> candidateSources;
+  final List<int> candidateScores;
+  final int rejectedWithoutNumbers;
 
   /// `total - itemsTotal`. Zero when the items add up to the printed total;
   /// negative for discounts, positive when the parser missed something.
@@ -69,6 +83,7 @@ class ParsedItem {
     required this.qty,
     required this.price,
     int? lineTotal,
+    this.confidence,
   }) : lineTotal = lineTotal ?? qty * price;
 
   final String name;
@@ -84,8 +99,19 @@ class ParsedItem {
   /// divide the total evenly would otherwise lose a rupiah.
   final int lineTotal;
 
+  /// Per-line recognition confidence (0.0–1.0), or null when the OCR engine
+  /// does not emit per-line scores.
+  final double? confidence;
+
+  /// True when the recognizer scored this line as unreliable.
+  bool get needsReadingReview =>
+      confidence != null && confidence! < kLowOcrConfidence;
+
   int get subtotal => lineTotal;
 }
+
+/// Below this line confidence an item is flagged for reading review.
+const double kLowOcrConfidence = 0.6;
 
 class _DateParts {
   const _DateParts({required this.year, required this.month, required this.day});
@@ -98,11 +124,17 @@ class _DateParts {
 /// One OCR cell with its horizontal extent. Cells on the same visual row are
 /// sorted by [left] so column order is preserved.
 class _Cell {
-  const _Cell({required this.text, required this.left, required this.right});
+  const _Cell({
+    required this.text,
+    required this.left,
+    required this.right,
+    this.confidence,
+  });
 
   final String text;
   final double left;
   final double right;
+  final double? confidence;
 }
 
 /// A visual row of the receipt.
@@ -113,6 +145,16 @@ class _Row {
 
   String get text =>
       cells.map((_Cell c) => c.text.trim()).where((String t) => t.isNotEmpty).join(' ');
+
+  /// Confidence of the leading (name) cell, or the first non-null cell score.
+  double? get confidence {
+    for (final _Cell c in cells) {
+      if (c.confidence != null) {
+        return c.confidence;
+      }
+    }
+    return null;
+  }
 }
 
 /// One plausible reading of an item row's numbers.
@@ -133,10 +175,11 @@ class _ItemCandidate {
 /// A parsed item plus every plausible reading of its numbers, so the parser can
 /// pick the one that makes the receipt add up.
 class _ItemDraft {
-  _ItemDraft(this.name, this.candidates);
+  _ItemDraft(this.name, this.candidates, {this.confidence});
 
   final String name;
   final List<_ItemCandidate> candidates;
+  final double? confidence;
   int index = 0;
 
   _ItemCandidate get selected => candidates[index];
@@ -423,6 +466,25 @@ class ReceiptParser {
     return candidates.first;
   }
 
+  static final RegExp _taxWords = RegExp(
+    r'\b(ppn|pb1|pb\s*1|pajak|tax|vat|service\s*charge)\b',
+    caseSensitive: false,
+  );
+
+  /// Whether [p] reconciles its parsed items against the printed total
+  /// (accounting for discounts and tax).
+  static bool reconciles(ParsedReceipt p) {
+    if (!p.totalFromReceipt) {
+      return false;
+    }
+    final int gap =
+        (p.total + p.discountTotal - p.taxTotal - p.itemsTotal).abs();
+    if (gap <= 100) {
+      return true;
+    }
+    return (p.total + p.discountTotal - p.itemsTotal).abs() <= 100;
+  }
+
   /// Ranks a parse result. The printed total is the strongest evidence that the
   /// rows were reconstructed correctly, so a receipt that adds up outranks one
   /// that merely found more lines.
@@ -430,11 +492,16 @@ class ReceiptParser {
     int score = p.items.length * 10;
     if (p.totalFromReceipt) {
       score += 20;
-      final int gap = (p.total + p.discountTotal - p.itemsTotal).abs();
-      if (gap <= 1) {
-        score += 100;
-      } else if (gap <= 100) {
-        score += 10;
+      final int gap =
+          (p.total + p.discountTotal - p.taxTotal - p.itemsTotal).abs();
+      final int gapInclusive =
+          (p.total + p.discountTotal - p.itemsTotal).abs();
+      if (p.items.isNotEmpty) {
+        if (gap <= 1 || gapInclusive <= 1) {
+          score += 100;
+        } else if (gap <= 100 || gapInclusive <= 100) {
+          score += 10;
+        }
       }
     }
     if (p.items.isEmpty) {
@@ -443,93 +510,13 @@ class ReceiptParser {
     return score;
   }
 
-  /// Buang word group artifak di tepi citra: kotak sangat tipis (lebar <= 3 px)
-  /// yang terletak di 10% tepi kiri/kanan. Foto struk sering punya garis tepi
-  /// kertas / bayangan yang terbaca sebagai karakter tunggal ("1", "I", dst) di
-  /// ujung kiri/kanan. Ini menambah noise dan merusak rekonstruksi baris.
-  OcrRawResult _filterStrayLines(OcrRawResult raw) {
-    if (raw.lines.isEmpty) {
-      return raw;
-    }
-    double minLeft = double.infinity;
-    double maxRight = 0;
-    for (final OcrLine l in raw.lines) {
-      if (l.left < minLeft) minLeft = l.left;
-      if (l.right > maxRight) maxRight = l.right;
-    }
-    final double span = maxRight - minLeft;
-    if (span <= 0) {
-      return raw;
-    }
-    final double leftEdge = minLeft + span * 0.05;
-    final double rightEdge = maxRight - span * 0.05;
-
-    final List<OcrLine> kept = <OcrLine>[];
-    for (final OcrLine l in raw.lines) {
-      final double width = l.right - l.left;
-      final bool atEdge = l.left < leftEdge || l.right > rightEdge;
-      // Buang hanya bila tipis DAN di tepi (artifak). Karakter tipis di tengah
-      // (mis. "1", "I", "l") tetap dipertahankan.
-      if (width <= 3 && atEdge) {
-        continue;
-      }
-      kept.add(l);
-    }
-    if (kept.length == raw.lines.length) {
-      return raw;
-    }
-    return OcrRawResult(
-      lines: kept,
-      fullText: kept.map((OcrLine l) => l.text).join('\n'),
-    );
-  }
-
-  /// Buang word group artifak di tepi citra: kotak sangat tipis (lebar <= 2 px)
-  /// yang terletak di 8% tepi kiri/kanan. Foto struk sering punya garis tepi
-  /// kertas / bayangan yang terbaca sebagai karakter tunggal ("1", "I") di ujung
-  /// kiri/kanan. Ambang ketat (lebar <= 2 DAN di tepi) agar karakter tipis asli
-  /// di tengah baris tidak ikut terbuang.
-  OcrRawResult _filterEdgeArtifacts(OcrRawResult raw) {
-    if (raw.lines.isEmpty) {
-      return raw;
-    }
-    double minLeft = double.infinity;
-    double maxRight = 0;
-    for (final OcrLine l in raw.lines) {
-      if (l.left < minLeft) minLeft = l.left;
-      if (l.right > maxRight) maxRight = l.right;
-    }
-    final double span = maxRight - minLeft;
-    if (span <= 0) {
-      return raw;
-    }
-    final double leftEdge = minLeft + span * 0.08;
-    final double rightEdge = maxRight - span * 0.08;
-
-    final List<OcrLine> kept = <OcrLine>[];
-    for (final OcrLine l in raw.lines) {
-      final double width = l.right - l.left;
-      final bool atEdge = l.left < leftEdge || l.right > rightEdge;
-      if (width <= 2 && atEdge) {
-        continue;
-      }
-      kept.add(l);
-    }
-    if (kept.length == raw.lines.length) {
-      return raw;
-    }
-    return OcrRawResult(
-      lines: kept,
-      fullText: kept.map((OcrLine l) => l.text).join('\n'),
-    );
-  }
-
   ParsedReceipt _parseRows(List<_Row> rows, OcrRawResult raw, String source) {
     final String store = _extractStore(rows);
     final DateTime? date = _extractDate(raw.fullText);
     final String payment = _extractPayment(rows);
     final int? printedTotal = _extractTotal(rows);
     final int discounts = _extractDiscounts(rows);
+    final int taxes = _extractTax(rows);
 
     final List<_ItemDraft> drafts = <_ItemDraft>[];
     // Baris alamat toko sering berlanjut ke baris berikutnya yang hanya berisi
@@ -568,6 +555,7 @@ class ReceiptParser {
           qty: d.selected.qty,
           price: d.selected.unit,
           lineTotal: d.selected.lineTotal,
+          confidence: d.confidence,
         ),
     ];
 
@@ -611,6 +599,7 @@ class ReceiptParser {
       paymentMethod: payment,
       itemsTotal: itemsTotal,
       discountTotal: discounts,
+      taxTotal: taxes,
       totalFromReceipt: printedTotal != null,
       source: source,
       rowDump: rowDump,
@@ -675,7 +664,12 @@ class ReceiptParser {
         _Row(<_Cell>[
           for (final OcrLine line in (List<OcrLine>.of(group)
             ..sort((OcrLine a, OcrLine b) => a.left.compareTo(b.left))))
-            _Cell(text: line.text, left: line.left, right: line.right),
+            _Cell(
+              text: line.text,
+              left: line.left,
+              right: line.right,
+              confidence: line.confidence,
+            ),
         ]),
     ];
   }
@@ -744,10 +738,20 @@ class ReceiptParser {
     return <_Row>[
       for (final OcrLine anchor in anchors)
         _Row(<_Cell>[
-          _Cell(text: anchor.text, left: anchor.left, right: anchor.right),
+          _Cell(
+            text: anchor.text,
+            left: anchor.left,
+            right: anchor.right,
+            confidence: anchor.confidence,
+          ),
           for (final OcrLine number in (attached[anchor] ?? <OcrLine>[])
             ..sort((OcrLine a, OcrLine b) => a.left.compareTo(b.left)))
-            _Cell(text: number.text, left: number.left, right: number.right),
+            _Cell(
+              text: number.text,
+              left: number.left,
+              right: number.right,
+              confidence: number.confidence,
+            ),
         ]),
     ];
   }
@@ -756,7 +760,12 @@ class ReceiptParser {
     return <_Row>[
       for (final OcrLine line in lines)
         _Row(<_Cell>[
-          _Cell(text: line.text, left: line.left, right: line.right),
+          _Cell(
+            text: line.text,
+            left: line.left,
+            right: line.right,
+            confidence: line.confidence,
+          ),
         ]),
     ];
   }
@@ -1050,7 +1059,12 @@ class ReceiptParser {
             text.write(' $sub');
           }
           out.add(_Row(<_Cell>[
-            _Cell(text: text.toString().trim(), left: 0, right: 0),
+            _Cell(
+              text: text.toString().trim(),
+              left: 0,
+              right: 0,
+              confidence: rows[i].confidence,
+            ),
           ]));
           continue;
         }
@@ -1338,7 +1352,7 @@ class ReceiptParser {
     if (purchasable.isEmpty) {
       return null;
     }
-    return _ItemDraft(parts.name, purchasable);
+    return _ItemDraft(parts.name, purchasable, confidence: row.confidence);
   }
 
   /// Every plausible `(qty, unit, lineTotal)` reading of the trailing numbers.
@@ -1878,6 +1892,31 @@ class ReceiptParser {
       }
     }
     return false;
+  }
+
+  /// Sum of explicit tax lines (`PPN`, `PB1`, `TAX`) as a positive number.
+  int _extractTax(List<_Row> rows) {
+    int total = 0;
+    for (int i = 0; i < rows.length; i++) {
+      final _Row row = rows[i];
+      if (!_taxWords.hasMatch(row.text) ||
+          _totalWords.hasMatch(row.text) ||
+          _hasTotalKeyword(row.text)) {
+        continue;
+      }
+      // Strip percentage tokens like `11%` so the tax rate is not read as Rp.
+      final String cleaned =
+          row.text.replaceAll(RegExp(r'\b\d+(?:[.,]\d+)?\s*%'), ' ');
+      final _Row stripped = _Row(<_Cell>[_Cell(text: cleaned, left: 0, right: 0)]);
+      final _RowParts parts = _splitRow(stripped);
+      if (parts.numbers.isNotEmpty) {
+        final int v = parts.numbers.last.abs();
+        if (v >= 50) {
+          total += v;
+        }
+      }
+    }
+    return total;
   }
 
   /// The amount belonging to a label row: the right-most number on the row, or

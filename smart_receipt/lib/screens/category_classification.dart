@@ -1,34 +1,49 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../theme/app_colors.dart';
+import '../ml/item_classifier.dart';
+import '../models/models.dart';
 import '../navigation/app_route.dart';
+import '../ocr/ocr_service.dart';
+import '../ocr/receipt_parser.dart';
+import '../services/receipt_image_store.dart';
+import '../theme/app_colors.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/receipt_photo_preview.dart';
-import '../models/models.dart';
-import '../ocr/ocr_abbreviations.dart';
-import '../ocr/ocr_service.dart';
-import '../ocr/receipt_classifier.dart';
-import '../ocr/receipt_parser.dart';
-import '../ocr/tfidf_classifier.dart';
-import '../services/ml_classifier_service.dart';
-import '../services/receipt_image_store.dart';
-import 'review_transaction.dart';
 import '../theme/theme_controller.dart';
+import 'review_transaction.dart';
 
+/// Mengklasifikasi setiap item struk menjadi satu [ItemPrediction].
+///
+/// Fungsi top-level murni (tanpa widget, tanpa I/O) supaya jalur klasifikasi
+/// bisa dites langsung. Urutan prediksi sama dengan urutan [items], sehingga
+/// pemanggil cukup memakai indeks yang sama untuk memasangkannya kembali.
+///
+/// [ItemClassifier.classify] tidak pernah melempar — termasuk saat model belum
+/// selesai dimuat, di mana hasilnya prediksi fallback yang menandai
+/// `needsReview` — jadi daftar kembali selalu sepanjang [items].
+Future<List<ItemPrediction>> classifyItems(
+  ItemClassifier classifier,
+  List<ParsedItem> items,
+) async =>
+    <ItemPrediction>[
+      for (final ParsedItem item in items) await classifier.classify(item.name),
+    ];
 
 /// Screen 5 - Category Classification.
 ///
-/// Runs the on-device TF-IDF + Naive Bayes classifier over the item names that
-/// were extracted by OCR, then forwards the classified items to the review
-/// screen.
+/// Mengklasifikasi nama item hasil OCR dengan [ItemClassifier] (katalog produk
+/// + model regresi logistik on-device) lalu meneruskannya ke layar review.
 ///
-/// Classification is performed by the exported model
-/// (`assets/model_kategori_produk.json`) executed by [TfidfNaiveBayesEngine]
-/// through [MLClassifierService]. Items the model is unsure about are flagged
-/// for manual confirmation instead of guessing.
+/// Model **tidak** dimuat di sini: `main.dart` sudah menyediakannya lewat
+/// `Provider<ItemClassifier>` dengan `lazy: false`. Bila model masih dibaca saat
+/// layar ini tampil (`isReady == false`), layar tetap menampilkan item dengan
+/// kategori `Lainnya` dan menandainya perlu dicek — bukan crash, bukan spinner
+/// yang menggantung.
 class CategoryClassificationScreen extends StatefulWidget {
   const CategoryClassificationScreen({super.key, required this.scan});
 
+  /// Hasil pipeline OCR (teks mentah + struk yang sudah diparse).
   final OcrScanResult scan;
 
   @override
@@ -38,88 +53,72 @@ class CategoryClassificationScreen extends StatefulWidget {
 
 class _CategoryClassificationScreenState
     extends State<CategoryClassificationScreen> {
-  final ReceiptClassifier _fallbackClassifier = ReceiptClassifier();
-  final MLClassifierService _ml = MLClassifierService();
-
-  late final List<String> _names;
+  late final ItemClassifier _classifier;
+  late final List<ParsedItem> _items;
   List<ItemPrediction> _predictions = const <ItemPrediction>[];
   int _reviewCount = 0;
-  bool _modelReady = false;
-  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _names = widget.scan.parsed.items
-        .map((ParsedItem i) => i.name)
-        .toList();
-    _loadAndClassify();
+    _items = widget.scan.parsed.items;
+    // Diambil sekali, tanpa listen: layar ini tidak bereaksi pada perubahan
+    // classifier. Provider yang tidak terpasang (route/widget test yang lupa
+    // menyediakannya) tidak boleh melempar; classifier kosong menghasilkan
+    // prediksi fallback, sama seperti model yang belum siap.
+    _classifier = _resolveClassifier();
+    _loadPredictions();
   }
 
-  @override
-  void dispose() {
-    _ml.dispose();
-    super.dispose();
-  }
-
-  /// Loads the exported TF-IDF + Naive Bayes model, then classifies every item.
+  /// Menghitung prediksi secara async (TFLite); hasilnya diterapkan setelah
+  /// frame pertama agar state awal tetap valid bila klasifikasi lambat.
   ///
-  /// Without the model we fall back to the built-in lexicon classifier so the
-  /// scan flow never dead-ends on a classification error.
-  Future<void> _loadAndClassify() async {
-    final bool ready = await _ml.loadModel();
+  /// Jika [ItemClassifier.load] dari startup masih berjalan, tunggu sampai
+  /// selesai sebelum menjalankan klasifikasi agar item tidak jatuh permanen
+  /// ke fallback hanya karena pengguna membuka layar lebih cepat dari load.
+  Future<void> _loadPredictions() async {
+    if (_classifier.isLoading) {
+      await _classifier.waitUntilLoaded();
+      if (!mounted) {
+        return;
+      }
+    }
+    final List<ItemPrediction> predictions =
+        await classifyItems(_classifier, _items);
     if (!mounted) {
       return;
     }
-    final List<ItemPrediction> predictions = ready
-        ? _names.map<ItemPrediction>(_classifyOne).toList()
-        : _fallbackClassifier.classifyAll(_names);
     setState(() {
-      _modelReady = ready;
       _predictions = predictions;
       _reviewCount =
           predictions.where((ItemPrediction p) => p.needsReview).length;
-      _loading = false;
     });
   }
 
-  /// Expands minimarket abbreviations before classification.
-  final OcrAbbreviationExpander _expander = OcrAbbreviationExpander();
-
-  ItemPrediction _classifyOne(String name) {
-    // Classify the raw OCR text first: the exported model was trained on raw
-    // item names with a char n-gram analyzer, so brand tokens like "lifebuoy"
-    // that survived OCR intact should not be rewritten.
-    final TfidfPrediction rawPrediction = _ml.predict(name);
-
-    // Also classify the abbreviation-expanded text. Minimarket receipts
-    // truncate aggressively ("GRG" = goreng, "BTL" = botol, "RDSO" = rinso),
-    // and the model has never seen these abbreviations. Expanding first gives
-    // the char n-grams something to match against.
-    final String expanded = _expander.expand(name);
-    final TfidfPrediction expandedPrediction =
-        expanded != name ? _ml.predict(expanded) : rawPrediction;
-
-    // Pick whichever prediction the model is more confident about (higher
-    // margin = more separation between the top two classes).
-    final TfidfPrediction best =
-        expandedPrediction.margin > rawPrediction.margin
-            ? expandedPrediction
-            : rawPrediction;
-
-    return ItemPrediction(
-      name: name,
-      category: kCategoryNameForId(best.categoryId),
-      confidence: best.confidence,
-      needsReview: best.needsReview,
-    );
+  ItemClassifier _resolveClassifier() {
+    try {
+      return Provider.of<ItemClassifier>(context, listen: false);
+    } catch (_) {
+      return ItemClassifier();
+    }
   }
 
+  /// Membuka layar review dengan prediksi yang baru dihitung.
+  ///
+  /// Satu-satunya titik navigasi keluar layar ini.
+  void _openReview() {
+    Navigator.push(
+      context,
+      appRoute(
+        ReviewTransactionScreen(scan: widget.scan, predictions: _predictions),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     ThemeScope.watch(context);
-    final List<ItemPrediction> predictions = _predictions;
+    final bool ready = _classifier.isReady;
 
     return Scaffold(
       key: ValueKey<AppPalette>(AppColors.palette),
@@ -128,10 +127,9 @@ class _CategoryClassificationScreenState
         bottom: false,
         child: Column(
           children: <Widget>[
-            const AppStatusBar(),
             AppTopBar(
               title: 'Klasifikasi Kategori',
-              subtitle: 'TF-IDF + Naive Bayes',
+              subtitle: ready ? 'Katalog + model on-device' : 'Klasifikasi manual',
               onBack: () => Navigator.maybePop(context),
             ),
             Expanded(
@@ -143,10 +141,7 @@ class _CategoryClassificationScreenState
                     _StoreSummary(scan: widget.scan),
                     const SizedBox(height: 16),
                     _ReceiptPhotoSection(scan: widget.scan),
-                    _ModelCard(
-                      classCount: _modelReady ? _ml.classCount : 9,
-                      fromExportedModel: _modelReady,
-                    ),
+                    _ModelCard(isReady: ready),
                     if (_reviewCount > 0) ...<Widget>[
                       const SizedBox(height: 12),
                       _ReviewNotice(count: _reviewCount),
@@ -155,7 +150,7 @@ class _CategoryClassificationScreenState
                     SectionHeader(
                       title: 'Hasil Klasifikasi',
                       trailing: Text(
-                        '${predictions.length} item',
+                        '${_predictions.length} item',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
@@ -164,13 +159,14 @@ class _CategoryClassificationScreenState
                       ),
                     ),
                     const SizedBox(height: 12),
-                    if (_loading)
-                      const _ClassifyingCard()
-                    else if (predictions.isEmpty)
+                    if (_predictions.isEmpty)
                       const _NoItemsCard()
                     else
-                      for (final ItemPrediction p in predictions)
-                        _PredictionCard(p: p),
+                      for (int i = 0; i < _predictions.length; i++)
+                        _ClassificationCard(
+                          item: _items[i],
+                          prediction: _predictions[i],
+                        ),
                   ],
                 ),
               ),
@@ -180,17 +176,7 @@ class _CategoryClassificationScreenState
               child: PrimaryButton(
                 label: 'Lanjut ke Review',
                 icon: Icons.arrow_forward,
-                onPressed: _loading
-                    ? null
-                    : () => Navigator.push(
-                          context,
-                          appRoute(
-                            ReviewTransactionScreen(
-                              scan: widget.scan,
-                              predictions: predictions,
-                            ),
-                          ),
-                        ),
+                onPressed: _openReview,
               ),
             ),
           ],
@@ -200,78 +186,7 @@ class _CategoryClassificationScreenState
   }
 }
 
-/// Shown while the model loads and items are classified.
-class _ClassifyingCard extends StatelessWidget {
-  const _ClassifyingCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: <Widget>[
-          SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.2,
-              valueColor: AlwaysStoppedAnimation<Color>(AppColors.navy),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              'Menjalankan model TF-IDF + Naive Bayes…',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textLabel),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Warns that some items were flagged for manual confirmation.
-class _ReviewNotice extends StatelessWidget {
-  const _ReviewNotice({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.amber.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(Icons.rule_folder_outlined, size: 20, color: AppColors.amber),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              '$count item perlu dikonfirmasi karena dua kategori teratas '
-              'terlalu berdekatan. Perbaiki kategorinya di langkah review — '
-              'koreksi Anda ikut menyempurnakan model.',
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: AppColors.textLabel,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Shows store/date/total recovered by OCR above the classifier card.
+/// Ringkasan toko, tanggal dan metode bayar yang dibaca OCR.
 class _StoreSummary extends StatelessWidget {
   const _StoreSummary({required this.scan});
 
@@ -309,10 +224,7 @@ class _StoreSummary extends StatelessWidget {
                   date != null
                       ? '${formatDateTime(date)} • ${scan.parsed.paymentMethod}'
                       : 'Hasil OCR • ${scan.parsed.paymentMethod}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textMuted,
-                  ),
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -323,13 +235,10 @@ class _StoreSummary extends StatelessWidget {
   }
 }
 
-/// Receipt photo, so the user can sanity-check the categories against the
-/// actual print without leaving the screen.
+/// Foto struk supaya hasil klasifikasi bisa dicek terhadap struk aslinya.
 ///
-/// Compact by default (this screen is about the classification result, not about
-/// reading the receipt) but tappable to open the full-screen zoomable viewer.
-/// Renders nothing at all when the capture is unavailable, so the layout does
-/// not gain a gap for scans that have no image.
+/// Tidak menampilkan apa pun bila foto tidak tersedia, sehingga struk tanpa
+/// gambar tidak menyisakan celah kosong.
 class _ReceiptPhotoSection extends StatelessWidget {
   const _ReceiptPhotoSection({required this.scan});
 
@@ -370,6 +279,149 @@ class _ReceiptPhotoSection extends StatelessWidget {
   }
 }
 
+/// Status kesiapan [ItemClassifier] (`isReady`).
+class _ModelCard extends StatelessWidget {
+  const _ModelCard({required this.isReady});
+
+  /// True bila model sudah termuat dan boleh dipakai [ItemClassifier.classify].
+  final bool isReady;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.navy,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(Icons.hub_outlined, size: 21, color: AppColors.orange),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      isReady
+                          ? 'Katalog + Model Kategori'
+                          : 'Klasifikasi Manual',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isReady
+                          ? 'Cocok katalog produk, lalu model linear • on-device'
+                          : 'Model belum siap • kategori perlu dicek manual',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _ModelStatus(isReady: isReady),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModelStatus extends StatelessWidget {
+  const _ModelStatus({required this.isReady});
+
+  final bool isReady;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color accent = isReady ? AppColors.green : AppColors.amber;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.iconBox,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            isReady ? Icons.verified_outlined : Icons.info_outline,
+            size: 18,
+            color: accent,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              isReady
+                  ? 'Model aktif: dijalankan on-device.'
+                  : 'Model belum selesai dimuat; hasil di bawah bersifat '
+                      'perkiraan.',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.35,
+                color: AppColors.textLabel,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Memberi tahu berapa item yang perlu dikonfirmasi di layar review.
+class _ReviewNotice extends StatelessWidget {
+  const _ReviewNotice({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.amber.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.rule_folder_outlined, size: 20, color: AppColors.amber),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              '$count item perlu dicek karena keyakinannya rendah atau model '
+              'belum siap. Perbaiki kategorinya di langkah review.',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.4,
+                color: AppColors.textLabel,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _NoItemsCard extends StatelessWidget {
   const _NoItemsCard();
 
@@ -402,143 +454,57 @@ class _NoItemsCard extends StatelessWidget {
   }
 }
 
-class _ModelCard extends StatelessWidget {
-  const _ModelCard({
-    required this.classCount,
-    required this.fromExportedModel,
-  });
+/// Satu baris item beserta prediksinya, plus penanda "Perlu dicek".
+class _ClassificationCard extends StatelessWidget {
+  const _ClassificationCard({required this.item, required this.prediction});
 
-  /// Number of classes the active model knows about.
-  final int classCount;
-
-  /// Whether the exported TF-IDF + Naive Bayes model is driving predictions or
-  /// the built-in lexicon fallback is in use.
-  final bool fromExportedModel;
+  final ParsedItem item;
+  final ItemPrediction prediction;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: AppColors.navy,
-                  borderRadius: BorderRadius.circular(13),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _PredictionCard(item: item, prediction: prediction),
+        if (prediction.needsReview)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, right: 4, bottom: 12),
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.info_outline, size: 13, color: AppColors.amber),
+                const SizedBox(width: 6),
+                Text(
+                  'Perlu dicek',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.amber,
+                  ),
                 ),
-                child: Icon(Icons.hub_outlined, size: 21, color: AppColors.orange),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      fromExportedModel
-                          ? 'Model TF-IDF + Naive Bayes'
-                          : 'Klasifikasi Cadangan (Lexicon)',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textDark,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      fromExportedModel
-                          ? 'Ekstraksi fitur TF-IDF • $classCount kelas • '
-                              'on-device'
-                          : 'Model ML tidak dapat dimuat • memakai aturan '
-                              'kata kunci',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _ModelStatus(
-            fromExportedModel: fromExportedModel,
-            classCount: classCount,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Replaces the old hard-coded accuracy/precision/recall/F1 numbers.
-///
-/// Real evaluation metrics now come from
-/// `assets/eval_dataset_dummy.json` and are computed by
-/// `ModelEvaluator` — the metrics card on the Analysis screen reports them, so
-/// this card only states which model is active.
-class _ModelStatus extends StatelessWidget {
-  const _ModelStatus({
-    required this.fromExportedModel,
-    required this.classCount,
-  });
-
-  final bool fromExportedModel;
-  final int classCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final Color accent =
-        fromExportedModel ? AppColors.green : AppColors.amber;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.iconBox,
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(
-            fromExportedModel ? Icons.verified_outlined : Icons.info_outline,
-            size: 18,
-            color: accent,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              fromExportedModel
-                  ? 'Model aktif: $classCount kelas, dijalankan on-device.'
-                  : 'Model belum tersedia; hasil di bawah bersifat perkiraan.',
-              style: TextStyle(
-                fontSize: 11.5,
-                height: 1.35,
-                color: AppColors.textLabel,
-              ),
+              ],
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
 
+/// Kartu satu item: nama, kategori aplikasi, label model dan bilah keyakinan.
 class _PredictionCard extends StatelessWidget {
-  const _PredictionCard({required this.p});
+  const _PredictionCard({required this.item, required this.prediction});
 
-  final ItemPrediction p;
+  final ParsedItem item;
+  final ItemPrediction prediction;
 
   @override
   Widget build(BuildContext context) {
-    final Category c = categoryByName(p.category);
+    // Nama kategori aplikasi berasal dari id, bukan dari label model: model
+    // punya label yang tidak semuanya ada di taksonomi aplikasi.
+    final String categoryName = kCategoryNameForId(prediction.categoryId);
+    final Category c = categoryByName(categoryName);
+    final bool needsReview = prediction.needsReview;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(15),
@@ -551,33 +517,54 @@ class _PredictionCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              IconBox(icon: c.icon, size: 38, iconSize: 19, background: c.color.withValues(alpha: 0.14), color: c.color),
+              IconBox(
+                icon: c.icon,
+                size: 38,
+                iconSize: 19,
+                background: c.color.withValues(alpha: 0.14),
+                color: c.color,
+              ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  p.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textDark,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${prediction.topLabel} • ${_sourceLabel(prediction.source)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              CategoryChip(category: p.category, dense: true),
+              const SizedBox(width: 8),
+              CategoryChip(category: categoryName, dense: true),
             ],
           ),
           const SizedBox(height: 13),
           Row(
             children: <Widget>[
               Text(
-                p.needsReview ? 'Confidence (perlu review)' : 'Confidence',
+                needsReview ? 'Keyakinan (perlu dicek)' : 'Keyakinan',
                 style: TextStyle(
                   fontSize: 11,
-                  color: p.needsReview ? AppColors.amber : AppColors.textMuted,
-                  fontWeight:
-                      p.needsReview ? FontWeight.w700 : FontWeight.w400,
+                  color: needsReview ? AppColors.amber : AppColors.textMuted,
+                  fontWeight: needsReview ? FontWeight.w700 : FontWeight.w400,
                 ),
               ),
               const SizedBox(width: 10),
@@ -585,7 +572,9 @@ class _PredictionCard extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
-                    value: p.confidence,
+                    // `confidence` selalu 0.0 pada jalur fallback, jadi bilah
+                    // kosong adalah sinyal yang benar: tidak ada tebakan.
+                    value: prediction.confidence.clamp(0.0, 1.0),
                     minHeight: 7,
                     backgroundColor: AppColors.track,
                     valueColor: AlwaysStoppedAnimation<Color>(c.color),
@@ -594,7 +583,7 @@ class _PredictionCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Text(
-                '${(p.confidence * 100).round()}%',
+                '${(prediction.confidence * 100).round()}%',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -606,5 +595,17 @@ class _PredictionCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Asal prediksi, supaya pengguna tahu seberapa jauh boleh percaya.
+  static String _sourceLabel(ItemPredictionSource source) {
+    switch (source) {
+      case ItemPredictionSource.catalog:
+        return 'katalog';
+      case ItemPredictionSource.model:
+        return 'model';
+      case ItemPredictionSource.fallback:
+        return 'tanpa model';
+    }
   }
 }

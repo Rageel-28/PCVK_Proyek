@@ -1,0 +1,27 @@
+{
+ "_comment": "Gate rencana pada split VALIDASI (bukan test): cakupan otomatis >= 0,60 dengan akurasi item diterima >= 0,92. Angka top-level diukur dengan MODEL EVALUASI yang dilatih ulang dari train saja (fit_eval_model, seed=1, resep train_real_model.py), karena artefak yang dikirim dilatih pada train+val sehingga val adalah data latihnya. Jalur keputusan = orkestrator yang dikirim: normalisasi -> katalog -> model -> fallback; katalog DIPAKAI (catalog_applied=true). Top-level ada di ruang 9 kategori aplikasi (sama dengan uji aset); label_space_15 adalah angka yang sama di ruang 15 label, ruang yang dipakai laporan Task 4. shipped_artifact_in_sample adalah artefak kiriman pada val (in-sample) — BUKAN gate, dicatat supaya kedua angka tidak tertukar. Dibangkitkan ML/make_fixtures.py.",
+ "split": "val",
+ "n": 755,
+ "threshold": 0.37,
+ "coverage": 0.7192052980132451,
+ "accepted_accuracy": 0.9392265193370166,
+ "accuracy": 0.7907284768211921,
+ "catalog_applied": true,
+ "label_space": "9 kategori aplikasi (categoryId)",
+ "sources": {
+  "model": 738,
+  "catalog": 17
+ },
+ "label_space_15": {
+  "accuracy": 0.7827814569536424,
+  "accepted_accuracy": 0.9300184162062615
+ },
+ "shipped_artifact_in_sample": {
+  "accuracy": 0.9920529801324504,
+  "coverage": 0.9801324503311258,
+  "accepted_accuracy": 0.9972972972972973,
+  "accuracy_15": 0.9894039735099338,
+  "accepted_accuracy_15": 0.9945945945945946,
+  "note": "val ikut dilatih pada artefak produksi; angka ini mengukur hafalan, bukan generalisasi, dan tidak boleh dipakai sebagai gate"
+ }
+}
