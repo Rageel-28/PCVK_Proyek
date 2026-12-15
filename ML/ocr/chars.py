@@ -275,6 +275,43 @@ def _tighten(mask: np.ndarray, glyph: Glyph) -> Glyph | None:
     )
 
 
+def _merge_fragments(
+    glyphs: list[Glyph], reference_width: float
+) -> list[Glyph]:
+    """Gabungkan pecahan komponen yang sebenarnya satu huruf.
+
+    Binarisasi pada foto nyata kadang memutus goresan tipis, sehingga ``W``
+    menjadi dua batang tegak yang berdekatan. Dua komponen digabung bila
+    total lebarnya masih di bawah [C.GLYPH_MERGE_RATIO] × lebar acuan dan
+    celahnya sempit — syarat kedua mencegah penggabungan dua huruf berbeda.
+    """
+    if len(glyphs) < 2:
+        return glyphs
+    if reference_width <= 0:
+        reference_width = float(np.median([g.width for g in glyphs]))
+    merged: list[Glyph] = []
+    index = 0
+    while index < len(glyphs):
+        current = glyphs[index]
+        while index + 1 < len(glyphs):
+            nxt = glyphs[index + 1]
+            gap = nxt.left - current.right
+            within = current.width + nxt.width <= C.GLYPH_MERGE_RATIO * reference_width
+            close = gap <= max(2, int(C.GLYPH_MERGE_GAP_RATIO * current.height))
+            if not (within and close):
+                break
+            current = Glyph(
+                left=current.left,
+                top=min(current.top, nxt.top),
+                right=nxt.right,
+                bottom=max(current.bottom, nxt.bottom),
+            )
+            index += 1
+        merged.append(current)
+        index += 1
+    return merged
+
+
 def _split_to_width(
     band: np.ndarray,
     glyph: Glyph,
@@ -369,6 +406,7 @@ def segment_glyphs(
         )
 
     glyphs.sort(key=lambda g: g.left)
+    glyphs = _merge_fragments(glyphs, reference_width)
     return [
         Glyph(
             left=g.left + band_left,

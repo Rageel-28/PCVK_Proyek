@@ -185,6 +185,11 @@ ARTIFACT_ANY_HEIGHT_FRAC = 0.30
 LINE_SPLIT_RATIO = 1.45       # pita > rasio ini x tinggi acuan dipecah
 WORD_GAP_TO_WIDTH = 0.6       # ambang celah kata = rasio ini x lebar sel huruf
 GLYPH_SPLIT_RATIO = 1.6       # glyph > rasio ini x lebar acuan dipecah
+# Komponen sempit yang berdempetan (mis. W pecah jadi dua batang karena
+# binarisasi) digabung kembali bila total lebarnya masih di bawah rasio ini
+# terhadap lebar acuan.
+GLYPH_MERGE_RATIO = 1.15
+GLYPH_MERGE_GAP_RATIO = 0.12  # jarak maksimum (x tinggi glyph)
 # Glyph lebih pendek dari rasio ini terhadap tinggi huruf baris dianggap
 # tanda baca, bukan huruf/angka. Titik pada "47.200" hanya ~11 px sedangkan
 # huruf ~44 px.
