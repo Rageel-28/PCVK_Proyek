@@ -45,13 +45,16 @@ from ocr.templates import Templates
 
 
 def _norm_eval(text: str) -> str:
-    """Normalisasi perbandingan teks pada struk asli (uppercase + spasi tunggal).
+    """Normalisasi perbandingan teks pada struk asli.
 
     Pipeline Aldi memetakan tanda baca ``,:()`` ke ``.``/`` `` dan seluruh
-    huruf ke kapital; perbandingan uppercase menunjukkan kesalahan baca
-    sejati tanpa penalti kapitalisasi.
+    huruf ke kapital, sedangkan transkripsi CORD memakai koma ribuan dan
+    campuran kapital. Perbandingan uppercase + abaikan tanda baca
+    menunjukkan kesalahan baca sejati tanpa penalti format separator;
+    pemisah ribuan tetap dihitung pada metrik harga/angka terpisah.
     """
-    return " ".join(text.upper().split())
+    normalized = re.sub(r"[^0-9A-Za-z ]+", " ", text.upper())
+    return " ".join(normalized.split())
 
 
 def _cer_doc(hyp: str, ref: str) -> float:
