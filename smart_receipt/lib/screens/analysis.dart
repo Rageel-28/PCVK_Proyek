@@ -2,15 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/currency_controller.dart';
 import '../navigation/app_nav.dart';
-import '../navigation/app_route.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/charts.dart';
 import '../models/models.dart';
 import '../models/receipt_model.dart' as db;
 import '../providers/receipt_provider.dart';
 import '../services/spending_analytics.dart';
-import 'spending_prediction.dart';
 import '../theme/theme_controller.dart';
 
 /// Screen 9 - Analysis.
@@ -45,7 +44,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           ),
           child: Column(
           children: <Widget>[
-            const AppStatusBar(),
             AppTopBar(
               title: 'Analisis Pengeluaran',
               subtitle: 'Ringkasan & distribusi',
@@ -75,13 +73,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     _CategoryCard(categories: categories),
                     const SizedBox(height: 16),
                     _TrendCard(series: provider.monthlyTotals),
-                    const SizedBox(height: 16),
-                    _PredictionCta(
-                      onTap: () => Navigator.push(
-                        context,
-                        appRoute(const SpendingPredictionScreen()),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -299,6 +290,7 @@ class _TotalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String currency = CurrencyScope.watch(context).symbol;
     final List<Color>? bannerGradient = AppColors.spendBannerGradient;
     return Container(
       padding: const EdgeInsets.all(20),
@@ -323,7 +315,7 @@ class _TotalCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            rupiah(period.total.round()),
+            rupiah(period.total.round(), symbol: currency),
             style: TextStyle(
               fontSize: 30,
               fontWeight: FontWeight.w800,
@@ -396,6 +388,7 @@ class _StatsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String currency = CurrencyScope.watch(context).symbol;
     return Row(
       children: <Widget>[
         Expanded(
@@ -411,7 +404,7 @@ class _StatsRow extends StatelessWidget {
           child: _MiniStat(
             icon: Icons.show_chart,
             label: 'Rata-rata / Hari',
-            value: rupiah(period.averagePerDay.round()),
+            value: rupiah(period.averagePerDay.round(), symbol: currency),
           ),
         ),
       ],
@@ -640,6 +633,7 @@ class _TrendCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String currency = CurrencyScope.watch(context).symbol;
     final List<double> values =
         series.map((db.MonthlyTotal m) => m.total).toList();
     final List<String> labels =
@@ -658,7 +652,7 @@ class _TrendCard extends StatelessWidget {
           SectionHeader(
             title: 'Tren 6 Bulan',
             trailing: Text(
-              'dalam Rp',
+              'dalam $currency',
               style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
             ),
           ),
@@ -685,60 +679,3 @@ class _TrendCard extends StatelessWidget {
     );
   }
 }
-
-class _PredictionCta extends StatelessWidget {
-  const _PredictionCta({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.promoBg,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: <Widget>[
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.orange,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(Icons.insights, size: 24, color: AppColors.bg),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      'Prediksi Bulan Depan',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textDark,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Estimasi dengan Linear Regression',
-                      style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, size: 20, color: AppColors.amber),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-

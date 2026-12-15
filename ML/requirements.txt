@@ -1,17 +1,15 @@
-# Pipeline OCR klasik — dependensi Python.
-#
-# Semua pustaka di sini adalah pustaka ML/CV umum, BUKAN pustaka OCR siap
-# pakai. Tidak ada Tesseract, EasyOCR, PaddleOCR, atau model deep learning.
-#
-# Pasang dengan:
-#     python3 -m pip install -r ML/requirements.txt
-
-numpy>=2.0
-opencv-python-headless>=4.10
-scikit-learn>=1.5
 joblib>=1.4
-Pillow>=11.0
+numpy>=1.26
 pandas>=2.2
-matplotlib>=3.9
-fonttools>=4.50
-pytest>=8.0
+scikit-learn>=1.5
+matplotlib>=3.8
+seaborn>=0.13
+
+# Hanya dibutuhkan `import_cord.py` (dataset struk asli CORD v2):
+pyarrow>=15
+
+# Test suite
+pytest>=8
+
+# Hanya dibutuhkan untuk menjalankan/mengeksekusi notebook:
+#   python -m pip install nbconvert ipykernel

@@ -85,12 +85,13 @@ class EmptyStateView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 26),
-            PrimaryButton(
-              label: actionLabel,
-              icon: Icons.photo_camera_outlined,
-              expanded: false,
-              onPressed: onAction ?? () => openScan(context),
-            ),
+            if (onAction != null)
+              PrimaryButton(
+                label: actionLabel,
+                icon: Icons.photo_camera_outlined,
+                expanded: false,
+                onPressed: onAction!,
+              ),
           ],
         ),
       ),
@@ -117,7 +118,6 @@ class EmptyStateScreen extends StatelessWidget {
           ),
           child: Column(
           children: <Widget>[
-            const AppStatusBar(),
             AppTopBar(
               title: 'Riwayat Transaksi',
               onBack: () => Navigator.maybePop(context),

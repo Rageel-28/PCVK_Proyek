@@ -267,7 +267,7 @@ def recognize_page(
     prep = prepared if prepared is not None else prepare(image)
     binary = prep.binary
 
-    bands = detect_lines(binary)
+    bands = detect_lines(binary, char_height=prep.char_height or None)
     if not bands:
         return PageResult(lines=[], scale=prep.scale, readable=False)
     bands = filter_bands(binary, bands)

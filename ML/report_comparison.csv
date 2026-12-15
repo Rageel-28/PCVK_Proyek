@@ -1,0 +1,6 @@
+Model,Akurasi,Presisi (macro),Recall (macro),F1-Score (macro),F1-Score (weighted),Waktu Latih (detik)
+Support Vector Machine (RBF),0.773367,0.766852,0.747928,0.745895,0.767487,17.450000
+Support Vector Machine (Linear SVM),0.759283,0.749335,0.730223,0.728714,0.755338,12.300000
+Multinomial Naive Bayes,0.740077,0.698430,0.722390,0.700293,0.743564,0.060000
+k-Nearest Neighbors (kNN),0.728553,0.689922,0.703713,0.683668,0.727678,0.020000
+Random Forest,0.718310,0.701394,0.675135,0.671816,0.707942,43.070000

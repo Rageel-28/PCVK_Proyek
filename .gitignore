@@ -11,12 +11,10 @@ __pycache__/
 # ML/OCR Struk Belanja.v2i.coco/ yang sudah ikut di-commit.
 ML/OCR Struk Belanja.v2i.coco.zip
 
-# --- ML/ocr_classical ---
-# Data latih dihasilkan ulang lewat render_synthetic.py (26 MB, deterministik).
-ML/ocr_classical/data/
-# Artefak debug; hasil evaluasi penting tetap disimpan.
-ML/ocr_classical/output/*.npy
-ML/ocr_classical/output/*.joblib
+# --- ML/ocr_classical_legacy ---
+# Hanya laporan/grafik pipeline lama (branch main) yang disimpan.
+ML/ocr_classical_legacy/output/*.npy
+ML/ocr_classical_legacy/output/*.joblib
 
 # --- ML/ocr ---
 # Dataset karakter dihasilkan ulang lewat render_dataset.py (~60 MB).

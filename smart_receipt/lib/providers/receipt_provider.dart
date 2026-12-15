@@ -26,7 +26,6 @@ class ReceiptProvider with ChangeNotifier {
   List<Category> _categories = <Category>[];
   Map<int, String> _categoryNames = <int, String>{};
   bool _isLoading = false;
-  String? _error;
 
   double _totalThisMonth = 0;
   double _totalLastMonth = 0;
@@ -39,7 +38,6 @@ class ReceiptProvider with ChangeNotifier {
   List<Receipt> get receipts => _receipts;
   List<Category> get categories => _categories;
   bool get isLoading => _isLoading;
-  String? get error => _error;
 
   double get totalThisMonth => _totalThisMonth;
   double get totalLastMonth => _totalLastMonth;
@@ -72,13 +70,54 @@ class ReceiptProvider with ChangeNotifier {
   List<Receipt> recentReceipts([int count = 3]) =>
       _receipts.take(count).toList();
 
+  /// Distinct calendar months present in [_receipts], newest first.
+  List<DateTime> get availableMonths {
+    final Set<DateTime> seen = <DateTime>{};
+    for (final Receipt r in _receipts) {
+      seen.add(SpendingAnalytics.monthStart(r.transactionDate));
+    }
+    final List<DateTime> months = seen.toList()
+      ..sort((DateTime a, DateTime b) => b.compareTo(a));
+    return months;
+  }
+
+  double totalForMonth(DateTime month) {
+    final DateTime start = SpendingAnalytics.monthStart(month);
+    return SpendingAnalytics.totalBetween(
+      _receipts,
+      from: start,
+      toExclusive: SpendingAnalytics.addMonths(start, 1),
+    );
+  }
+
+  int countForMonth(DateTime month) {
+    final DateTime start = SpendingAnalytics.monthStart(month);
+    return SpendingAnalytics.countBetween(
+      _receipts,
+      from: start,
+      toExclusive: SpendingAnalytics.addMonths(start, 1),
+    );
+  }
+
+  Map<String, double> spendingByCategoryForMonth(DateTime month) {
+    final DateTime start = SpendingAnalytics.monthStart(month);
+    return SpendingAnalytics.byCategory(
+      _receipts,
+      _categoryNames,
+      from: start,
+      toExclusive: SpendingAnalytics.addMonths(start, 1),
+    );
+  }
+
+  Map<String, double> spendingByCategoryAllTime() =>
+      SpendingAnalytics.byCategory(_receipts, _categoryNames);
+
   String categoryNameFor(int id) => _categoryNames[id] ?? 'Lainnya';
 
   // ---------------------------------------------------------------- loading
 
   Future<void> loadData() async {
     _isLoading = true;
-    _error = null;
     notifyListeners();
 
     try {
@@ -92,8 +131,7 @@ class ReceiptProvider with ChangeNotifier {
       _receipts = loaded;
       _recompute();
     } catch (e) {
-      _error = 'Gagal memuat data: $e';
-      debugPrint(_error);
+      debugPrint('Gagal memuat data: $e');
       _receipts = <Receipt>[];
       _recompute();
     }
@@ -119,14 +157,14 @@ class ReceiptProvider with ChangeNotifier {
       from: lastMonth,
       toExclusive: thisMonth,
     );
-    _totalAllTime = _receipts.fold<double>(
-      0,
-      (double sum, Receipt r) => sum + r.totalAmount,
-    );
     _countThisMonth = SpendingAnalytics.countBetween(
       _receipts,
       from: thisMonth,
       toExclusive: nextMonth,
+    );
+    _totalAllTime = _receipts.fold<double>(
+      0,
+      (double sum, Receipt r) => sum + r.totalAmount,
     );
     _countAllTime = _receipts.length;
     _spendingByCategory = SpendingAnalytics.byCategory(
@@ -178,9 +216,40 @@ class ReceiptProvider with ChangeNotifier {
     await loadData();
     return id;
   }
-
   Future<void> updateReceipt(Receipt receipt) async {
     await _dbHelper.updateReceipt(receipt);
+    await loadData();
+  }
+
+  /// Saves an edited receipt together with its line items.
+  ///
+  /// Item rows carry their own primary keys, and the edit screen can add and
+  /// remove them, so the cheapest correct write is to replace the whole set
+  /// inside one go rather than diffing rows that the UI never tracked.
+  Future<void> updateReceiptWithItems(Receipt receipt) async {
+    final int? id = receipt.id;
+    if (id == null) {
+      throw ArgumentError('updateReceiptWithItems needs a persisted receipt');
+    }
+
+    await _dbHelper.updateReceipt(receipt);
+    await _dbHelper.deleteTransactionsByReceiptId(id);
+    for (final Transaction transaction in receipt.transactions) {
+      await _dbHelper.insertTransaction(
+        Transaction(
+          receiptId: id,
+          categoryId: transaction.categoryId,
+          itemName: transaction.itemName,
+          quantity: transaction.quantity,
+          unitPrice: transaction.unitPrice,
+          totalPrice: transaction.totalPrice,
+          discount: transaction.discount,
+          notes: transaction.notes,
+          createdAt: transaction.createdAt,
+        ),
+      );
+    }
+
     await loadData();
   }
 

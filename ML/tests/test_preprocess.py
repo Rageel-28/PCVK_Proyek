@@ -168,3 +168,103 @@ def test_artifact_mask_at_scale_matches_full_resolution_mask() -> None:
     assert mask.shape == page.shape
     assert np.all(mask[:, 20] == 255)
     assert np.all(mask[200:260, 400:2000] == 0)
+
+
+def test_normalize_illumination_levels_uneven_shadow() -> None:
+    from ocr.preprocess import normalize_illumination
+
+    # Halaman 240x240 dengan bayangan gelap di separuh kiri.
+    img = np.full((240, 240), 230, dtype=np.uint8)
+    img[:, :120] = 140
+    img[100:115, 30:210] = 30
+    out = normalize_illumination(img)
+    assert out.shape == img.shape
+    # Setelah normalisasi, kertas sisi kiri dan kanan harus hampir sama terang.
+    assert abs(float(out[20:40, 20:80].mean()) - float(out[20:40, 160:220].mean())) < 15.0
+    # Teks tetap jauh lebih gelap dari kertas.
+    assert float(out[105:110, 60:180].mean()) < 100.0
+
+
+def test_gentle_contrast_lift_skips_pure_white_scans() -> None:
+    from ocr.preprocess import gentle_contrast_lift
+
+    scan = np.full((100, 100), 255, dtype=np.uint8)
+    scan[20:30, 20:80] = 70
+    # Scan putih murni (orig_p90 >= 248) tidak boleh diubah.
+    assert np.array_equal(gentle_contrast_lift(scan, orig_p90=255.0), scan)
+    # Foto redup (orig_p90 < 248, p1 > 45) diperkuat kontrasnya.
+    photo = np.full((100, 100), 210, dtype=np.uint8)
+    photo[20:30, 20:80] = 75
+    lifted = gentle_contrast_lift(photo, orig_p90=210.0)
+    assert float(lifted[25, 50]) < float(photo[25, 50])
+    assert float(lifted[5, 5]) > float(photo[5, 5])
+
+
+def test_artifact_mask_preserves_single_line_strip_glyphs() -> None:
+    from ocr.preprocess import artifact_mask
+
+    # Strip satu baris (tinggi 40, lebar 400): karakter tinggi 28px (>30% h)
+    # tidak boleh dibuang sebagai artefak halaman.
+    strip = np.zeros((40, 400), dtype=np.uint8)
+    strip[6:34, 40:60] = 255
+    mask = artifact_mask(strip)
+    assert np.count_nonzero(mask) == 0
+
+
+def test_paper_mask_isolates_bright_receipt_over_light_table_and_dark_object() -> None:
+    from ocr.preprocess import _paper_mask
+
+    # Meja abu-abu terang (175) menyentuh 4 tepi + printer hitam (20) di kiri/kanan
+    # + struk kertas putih (235) di tengah dengan baris teks gelap di dalamnya.
+    img = np.full((600, 400), 175, dtype=np.uint8)
+    img[60:380, 40:120] = 20
+    img[60:380, 280:360] = 20
+    img[10:590, 125:275] = 235
+    # Baris teks gelap lebar di dalam kertas — tidak boleh melubangi masker kertas.
+    img[200:220, 140:260] = 35
+    img[300:320, 140:260] = 35
+
+    mask = _paper_mask(img)
+    assert mask is not None
+    # Area kertas dan teks di dalamnya terjaga sebagai 255.
+    assert mask[210, 200] == 255
+    assert mask[310, 200] == 255
+    # Area printer gelap & meja di luar kertas tersingkirkan (0).
+    assert mask[200, 70] == 0
+    assert mask[200, 320] == 0
+    assert mask[500, 30] == 0
+
+
+def test_paper_mask_returns_none_on_full_frame_clean_scan() -> None:
+    from ocr.preprocess import _paper_mask
+
+    # Scan penuh kertas putih tanpa objek gelap latar tidak boleh di-crop.
+    scan = np.full((600, 400), 240, dtype=np.uint8)
+    for y in range(60, 520, 40):
+        scan[y : y + 14, 30:360] = 30
+    assert _paper_mask(scan) is None
+
+
+def test_prepare_deskew_ignores_horizontal_dark_background_outside_paper() -> None:
+    import cv2
+    from ocr.preprocess import prepare
+
+    # Struk miring +2.5° di atas meja abu-abu + kotak printer hitam tegak 0° di sisi kiri/kanan.
+    # Tanpa masking kertas pada probe, tepi horizontal printer di 0° menyaingi sudut teks.
+    canvas = np.full((700, 460), 175, dtype=np.uint8)
+    canvas[120:480, 35:425] = 20  # printer hitam horizontal 0°
+    paper = np.full((620, 220), 240, dtype=np.uint8)
+    for y in range(40, 560, 32):
+        paper[y : y + 12, 20:200] = 30
+    # Putar struk -2.5° (sehingga koreksi yang dibutuhkan sekitar +2.5°) lalu tempel.
+    padded = np.full((700, 460), 0, dtype=np.uint8)
+    mask = np.zeros((700, 460), dtype=np.uint8)
+    padded[40:660, 120:340] = paper
+    mask[40:660, 120:340] = 255
+    M = cv2.getRotationMatrix2D((230, 350), -2.5, 1.0)
+    rot_p = cv2.warpAffine(padded, M, (460, 700), borderValue=0)
+    rot_m = cv2.warpAffine(mask, M, (460, 700), flags=cv2.INTER_NEAREST, borderValue=0)
+    canvas[rot_m > 0] = rot_p[rot_m > 0]
+
+    prep = prepare(canvas)
+    assert abs(prep.skew - 2.5) <= 0.8, f"skew={prep.skew}, seharusnya ~+2.5°"

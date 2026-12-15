@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/currency_controller.dart';
 import '../navigation/app_nav.dart';
 import '../widgets/app_widgets.dart';
 import '../models/models.dart';
@@ -16,6 +17,7 @@ class TransactionSavedScreen extends StatelessWidget {
     required this.date,
     required this.items,
     this.paymentMethod = 'Tunai',
+    this.total,
   });
 
   final String store;
@@ -23,11 +25,17 @@ class TransactionSavedScreen extends StatelessWidget {
   final List<TransactionItem> items;
   final String paymentMethod;
 
+  /// Amount printed on the receipt. Differs from the sum of [items] whenever
+  /// the receipt adds tax or takes a discount, so it is passed in rather than
+  /// recomputed.
+  final int? total;
+
   int get _total =>
-      items.fold(0, (int sum, TransactionItem i) => sum + i.subtotal);
+      total ?? items.fold(0, (int sum, TransactionItem i) => sum + i.subtotal);
 
   @override
   Widget build(BuildContext context) {
+    final String currency = CurrencyScope.watch(context).symbol;
     ThemeScope.watch(context);
 
     return Scaffold(
@@ -38,7 +46,6 @@ class TransactionSavedScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
           child: Column(
             children: <Widget>[
-              const AppStatusBar(),
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
@@ -108,7 +115,7 @@ class TransactionSavedScreen extends StatelessWidget {
                                 ),
                                 const Spacer(),
                                 Text(
-                                  rupiah(_total),
+                                  rupiah(_total, symbol: currency),
                                   style: TextStyle(
                                     fontSize: 19,
                                     fontWeight: FontWeight.w800,

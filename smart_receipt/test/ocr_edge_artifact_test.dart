@@ -17,10 +17,15 @@ import 'package:image/image.dart' as img;
 import 'package:smart_receipt/ocr/classical/char_classifier.dart';
 import 'package:smart_receipt/ocr/classical/gray_image.dart';
 import 'package:smart_receipt/ocr/classical/lexicon.dart';
+import 'package:smart_receipt/ocr/classical/lines.dart';
 import 'package:smart_receipt/ocr/classical/lm.dart';
+import 'package:smart_receipt/ocr/classical/params.dart';
 import 'package:smart_receipt/ocr/classical/pipeline.dart';
 import 'package:smart_receipt/ocr/classical/preprocess.dart';
 import 'package:smart_receipt/ocr/classical/templates.dart';
+import 'package:smart_receipt/ocr/ocr_raw_text.dart';
+import 'package:smart_receipt/ocr/ocr_text_corrector.dart';
+import 'package:smart_receipt/ocr/receipt_parser.dart';
 
 /// Citra biner sintetis: strip vertikal penuh setinggi citra di tepi kiri
 /// (artefak bayangan) plus beberapa batang "teks" yang wajar.
@@ -112,5 +117,91 @@ void main() {
         reason: '$name hanya menghasilkan ${result.lines.length} baris',
       );
     }
+  });
+
+  test('struk di atas printer/meja terang (alfamart_jogja) dan struk asli terbaca', () {
+    final LinearCharModel model = LinearCharModel.fromJsonString(
+      File('assets/ocr/char_clf.json').readAsStringSync(),
+    );
+    final CharLM lm =
+        CharLM.fromJsonString(File('assets/ocr/lm.json').readAsStringSync());
+    final Lexicon lexicon = Lexicon.fromJsonString(
+      File('assets/ocr/lexicon.json').readAsStringSync(),
+    );
+    final Templates templates = Templates.fromJsonString(
+      File('assets/ocr/templates.json').readAsStringSync(),
+    );
+
+    final File jogja = File('../testdata/user/01_alfamart_jogja.jpg');
+    if (jogja.existsSync()) {
+      final img.Image rgb =
+          img.decodeImage(jogja.readAsBytesSync())!.convert(numChannels: 3);
+      final PageResult res = recognizePage(
+        grayFromRgb(
+          rgb.getBytes(order: img.ChannelOrder.rgb),
+          rgb.width,
+          rgb.height,
+        ),
+        model,
+        lm: lm,
+        lexicon: lexicon,
+        templates: templates,
+      );
+      expect(
+        res.lines.length,
+        greaterThanOrEqualTo(15),
+        reason: 'alfamart_jogja dulu 0 baris; sekarang harus >= 15 baris',
+      );
+      final OcrRawResult raw = OcrRawResult(
+        fullText: res.text,
+        lines: res.lines
+            .map((RecognizedLine l) => OcrLine(
+                  text: l.text,
+                  left: l.left.toDouble(),
+                  top: l.top.toDouble(),
+                  right: l.right.toDouble(),
+                  bottom: l.bottom.toDouble(),
+                ))
+            .toList(),
+      );
+      final OcrRawResult corrected = correctOcrText(raw);
+      final ParsedReceipt parsed = ReceiptParser().parse(corrected);
+      // ignore: avoid_print
+      print('JOGJA DART PARSED: store=${parsed.store} total=${parsed.total} '
+          'itemsTotal=${parsed.itemsTotal} items=${parsed.items.length} -> '
+          '${parsed.items.map((ParsedItem i) => "${i.name}:${i.qty}x${i.price}=${i.lineTotal}").join(", ")}');
+      expect(parsed.store.toUpperCase(), contains('ALFAMART'));
+      expect(parsed.items.length, 6);
+      expect(parsed.total, 38000);
+      expect(parsed.itemsTotal, 38000);
+    }
+
+    final File alfa01 = File('../testdata/real/alfamart_01.jpeg');
+    if (alfa01.existsSync()) {
+      final img.Image rgb =
+          img.decodeImage(alfa01.readAsBytesSync())!.convert(numChannels: 3);
+      final PageResult res = recognizePage(
+        grayFromRgb(
+          rgb.getBytes(order: img.ChannelOrder.rgb),
+          rgb.width,
+          rgb.height,
+        ),
+        model,
+        lm: lm,
+        lexicon: lexicon,
+        templates: templates,
+      );
+      final String joined = res.text.toUpperCase();
+      expect(joined, contains('ALFAMART'));
+      expect(joined, contains('37.800'));
+    }
+  });
+
+  test('referenceHeight tetap akurat meski >= 50% pita tergabung ganda', () {
+    final double ref = referenceHeight(<int>[
+      45, 47, 48, 50, 53, 54, 55, 76, 101, 107, 107, 112, 118, 119, 130, 134,
+    ]);
+    expect(ref, inInclusiveRange(45.0, 58.0));
+    expect(ref * P.lineSplitRatio, lessThan(100.0));
   });
 }

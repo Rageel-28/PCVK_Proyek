@@ -10,6 +10,8 @@ import 'package:smart_receipt/models/receipt_model.dart';
 import 'package:smart_receipt/providers/receipt_provider.dart';
 import 'package:smart_receipt/services/receipt_image_store.dart';
 
+import 'support/temp_dir.dart';
+
 Receipt _receipt({
   required String store,
   required DateTime date,
@@ -67,15 +69,12 @@ void main() {
 
   tearDown(() async {
     await helper.close();
-    if (dir.existsSync()) {
-      dir.deleteSync(recursive: true);
-    }
+    await deleteTempDir(dir);
   });
 
   test('starts empty', () {
     expect(provider.receipts, isEmpty);
     expect(provider.totalThisMonth, 0);
-    expect(provider.totalAllTime, 0);
     expect(provider.spendingByCategory, isEmpty);
     expect(provider.monthOverMonthChange, isNull);
   });
@@ -96,9 +95,7 @@ void main() {
     expect(provider.receipts.single.storeName, 'Indomaret');
     expect(provider.receipts.single.transactions.length, 1);
     expect(provider.totalThisMonth, 50000);
-    expect(provider.totalAllTime, 50000);
     expect(provider.countThisMonth, 1);
-    expect(provider.countAllTime, 1);
     expect(provider.spendingByCategory['Makanan'], 50000);
     expect(provider.monthlyTotals.last.total, 50000);
     expect(provider.recentReceipts(3).length, 1);
@@ -189,6 +186,5 @@ void main() {
   test('category names resolve through the seeded categories', () {
     expect(provider.categoryNameFor(1), 'Makanan');
     expect(provider.categoryNameFor(999), 'Lainnya');
-    expect(provider.getCategoryById(2)?.name, 'Minuman');
   });
 }

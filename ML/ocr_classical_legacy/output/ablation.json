@@ -1,0 +1,57 @@
+[
+  {
+    "name": "otsu",
+    "method": "otsu",
+    "deskew": false,
+    "lexicon": false,
+    "n": 120,
+    "cer": 0.08355836228818951,
+    "wer": 0.2554166666666667,
+    "exact_match": 0.65,
+    "mean_confidence": 0.6657660793957657
+  },
+  {
+    "name": "sauvola",
+    "method": "sauvola",
+    "deskew": false,
+    "lexicon": false,
+    "n": 120,
+    "cer": 0.13405773370270127,
+    "wer": 0.28111111111111103,
+    "exact_match": 0.6416666666666667,
+    "mean_confidence": 0.6566447508475474
+  },
+  {
+    "name": "otsu+deskew",
+    "method": "otsu",
+    "deskew": true,
+    "lexicon": false,
+    "n": 120,
+    "cer": 0.08392068112876923,
+    "wer": 0.25819444444444445,
+    "exact_match": 0.6416666666666667,
+    "mean_confidence": 0.6599218625661151
+  },
+  {
+    "name": "otsu+deskew+lexicon",
+    "method": "otsu",
+    "deskew": true,
+    "lexicon": true,
+    "n": 120,
+    "cer": 0.07441770437560179,
+    "wer": 0.19083333333333333,
+    "exact_match": 0.7583333333333333,
+    "mean_confidence": 0.6599218625661151
+  },
+  {
+    "name": "sauvola+deskew+lexicon",
+    "method": "sauvola",
+    "deskew": true,
+    "lexicon": true,
+    "n": 120,
+    "cer": 0.12247189477959736,
+    "wer": 0.2054166666666667,
+    "exact_match": 0.7833333333333333,
+    "mean_confidence": 0.6485587205163864
+  }
+]

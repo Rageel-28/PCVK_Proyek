@@ -8,6 +8,7 @@ import 'image_quality.dart';
 import 'ocr_engine.dart';
 import 'ocr_raw_text.dart';
 import 'ocr_text_corrector.dart';
+import 'ocr_voting.dart';
 import 'receipt_parser.dart';
 
 /// Everything produced by scanning one receipt.
@@ -46,30 +47,29 @@ class OcrFailure implements Exception {
 enum OcrStage { preprocessing, recognizing, parsing, done }
 
 /// Orkestrasi pipeline lengkap:
-/// capture -> pra-proses (rotasi/blur/kurang cahaya) -> OCR -> parse.
+/// capture -> pra-proses / analisis kualitas -> OCR klasik PCVK -> parse.
 ///
-/// Mesin OCR dipasang lewat parameter [engine]. Pipeline OCR lama (klasik)
-/// sudah dihapus; mesin baru akan dipasang di sini saat selesai dibangun.
-/// Tanpa engine, [process] melempar [OcrFailure].
+/// Mesin OCR dipasang lewat parameter [engine] (mis. `ClassicalOcrEngine`).
+/// Mesin yang mengembalikan `needsRawImage == true` diberi citra asli lewat
+/// `ImagePreprocessor.analyze()` karena pipeline klasik melakukan praprosesnya
+/// sendiri. Tanpa engine, [process] melempar [OcrFailure].
 class OcrService {
-  OcrService({this._engine, ImagePreprocessor? preprocessor})
+  OcrService({this.engine, ImagePreprocessor? preprocessor})
       : _preprocessor = preprocessor ?? ImagePreprocessor();
 
-  final OcrEngine? _engine;
+  final OcrEngine? engine;
   final ImagePreprocessor _preprocessor;
   final ReceiptParser _parser = ReceiptParser();
 
-  /// Mesin OCR wajib ada sebelum scan dijalankan.
   OcrEngine _requireEngine() {
-    final OcrEngine? engine = _engine;
-    if (engine == null) {
+    final OcrEngine? active = engine;
+    if (active == null) {
       throw OcrFailure(
         'Mesin OCR belum tersedia.',
-        hint: 'Pipeline OCR baru sedang dibangun; coba lagi setelah '
-            'mesinnya dipasang.',
+        hint: 'Pastikan mesin OCR klasik sudah dimuat sebelum memindai.',
       );
     }
-    return engine;
+    return active;
   }
 
   Future<OcrScanResult> process(
@@ -79,173 +79,194 @@ class OcrService {
     final Directory dir = await getTemporaryDirectory();
     final String preparedPath =
         '${dir.path}/ocr_prepared_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final List<String> tempFiles = <String>[];
 
-    onStage?.call(OcrStage.preprocessing);
-    final ImageQualityReport quality;
-    final bool rawImage = _requireEngine().needsRawImage;
     try {
-      quality = rawImage
-          // Mesin yang memproses citra sendiri tetap butuh laporan kualitas
-          // untuk UI, tetapi tidak boleh menerima gambar yang sudah diubah.
-          ? await _preprocessor.analyze(sourcePath: sourcePath)
-          : await _preprocessor.prepare(
-              sourcePath: sourcePath,
-              outputPath: preparedPath,
-            );
-    } catch (e) {
-      throw OcrFailure(
-        'Gambar tidak dapat diproses.',
-        hint: 'Pastikan file gambar valid lalu coba lagi.',
-      );
-    }
-
-    onStage?.call(OcrStage.recognizing);
-    OcrRawResult raw;
-    ParsedReceipt parsed;
-    try {
+      onStage?.call(OcrStage.preprocessing);
       final OcrEngine engine = _requireEngine();
-      final OcrRawResult rawFromEngine = await engine.recognize(quality.preparedPath);
-      raw = correctOcrText(rawFromEngine);
-      parsed = _parser.parse(raw);
-    } on OcrEngineException catch (e) {
-      throw OcrFailure('OCR gagal dijalankan.', hint: e.message);
-    }
+      final bool rawImage = engine.needsRawImage;
+      final ImageQualityReport quality;
+      try {
+        if (rawImage) {
+          // Mesin OCR klasik melakukan praproses sendiri; jangan ubah atau hapus
+          // berkas sumber asli.
+          quality = await _preprocessor.analyze(sourcePath: sourcePath);
+        } else {
+          tempFiles.add(preparedPath);
+          quality = await _preprocessor.prepare(
+            sourcePath: sourcePath,
+            outputPath: preparedPath,
+          );
+        }
+      } catch (e, st) {
+        developer.log(
+          'Preprocessing failed for $sourcePath',
+          name: 'OcrService',
+          error: e,
+          stackTrace: st,
+        );
+        throw OcrFailure(
+          'Gambar tidak dapat diproses.',
+          hint: 'Pastikan file gambar valid lalu coba lagi.',
+        );
+      }
+      if (quality.geometryPath != null) {
+        tempFiles.add(quality.geometryPath!);
+      }
 
-    // Gallery photos in particular often fade unevenly or arrive at a different
-    // scale than an in-app capture, which can cost the recognizer most of the
-    // digits. When the first pass looks weak, try up to two alternatives and
-    // keep whichever reading the parser trusts more.
-    //
-    // Mesin yang meminta citra asli sudah menangani kemiringan, pencahayaan
-    // tidak rata, dan ukuran sendiri. Percobaan ulang di sini hanya
-    // menambahkan JPEG ulang dan binarisasi kedua, lalu sering memilih hasil
-    // yang lebih buruk karena skor parser menyukai baris penuh angka.
-    if (!rawImage && _isWeak(parsed)) {
-      parsed = await _retryOcr(
+      onStage?.call(OcrStage.recognizing);
+      OcrRawResult raw;
+      ParsedReceipt parsed;
+      try {
+        final OcrRawResult rawFromEngine =
+            await engine.recognize(quality.preparedPath);
+        raw = correctOcrText(rawFromEngine);
+        parsed = _parser.parse(raw);
+      } on OcrEngineException catch (e) {
+        throw OcrFailure('OCR gagal dijalankan.', hint: e.message);
+      }
+
+      // Percobaan ulang hanya untuk mesin yang memakai citra hasil praproses
+      // (bukan mesin klasik yang sudah menangani deskew/binarisasi sendiri).
+      if (!rawImage && _isWeak(parsed)) {
+        parsed = await _retryOcr(
+          engine: engine,
+          quality: quality,
+          dir: dir,
+          raw: raw,
+          parsed: parsed,
+          tempFiles: tempFiles,
+          onRaw: (OcrRawResult value) => raw = value,
+        );
+      }
+
+      if (raw.isEmpty) {
+        bool paperFound = true;
+        try {
+          paperFound = await _preprocessor.containsReceiptPaper(
+            quality.detectionPath,
+          );
+        } catch (_) {
+          paperFound = true;
+        }
+        if (!paperFound) {
+          throw OcrFailure(
+            'Struk tidak terdeteksi pada foto.',
+            hint: 'Pastikan struk terlihat utuh dan mengisi sebagian besar '
+                'bingkai, lalu hindari latar gelap seperti keyboard.',
+          );
+        }
+        throw OcrFailure(
+          'Tidak ada teks yang terbaca pada struk.',
+          hint: 'Coba foto ulang dengan pencahayaan lebih terang dan '
+              'posisikan struk memenuhi bingkai.',
+        );
+      }
+
+      if (!rawImage && raw.lineCount < 5 && _isWeak(parsed)) {
+        try {
+          final String rotatedPath = '${dir.path}/ocr_rotated_'
+              '${DateTime.now().millisecondsSinceEpoch}.jpg';
+          await _preprocessor.prepareRotated(
+            preparedPath: quality.preparedPath,
+            outputPath: rotatedPath,
+            degrees: 90,
+          );
+          tempFiles.add(rotatedPath);
+          final OcrRawResult rotatedRaw =
+              correctOcrText(await engine.recognize(rotatedPath));
+          final ParsedReceipt rotatedParsed = _parser.parse(rotatedRaw);
+          if (ReceiptParser.scoreOf(rotatedParsed) >
+              ReceiptParser.scoreOf(parsed)) {
+            raw = rotatedRaw;
+            parsed = rotatedParsed;
+          }
+        } catch (_) {
+          // Keep the original result.
+        }
+      }
+
+      onStage?.call(OcrStage.parsing);
+      onStage?.call(OcrStage.done);
+
+      developer.log(
+        'OCR selesai: ${raw.lineCount} baris, '
+        'store="${parsed.store}", items=${parsed.items.length}, '
+        'total=${parsed.total}, sumber=${parsed.source}, '
+        'brightness=${quality.brightness.toStringAsFixed(0)}, '
+        'blur=${quality.blurScore.toStringAsFixed(1)}, '
+        'noise=${quality.noiseScore.toStringAsFixed(1)}, '
+        'rotated=${quality.rotationDegrees}°, '
+        'rawImage=$rawImage',
+        name: 'SmartReceipt.OCR',
+      );
+
+      return OcrScanResult(
+        sourcePath: sourcePath,
         quality: quality,
-        dir: dir,
         raw: raw,
         parsed: parsed,
-        onRaw: (OcrRawResult value) => raw = value,
       );
-    }
-
-    if (raw.isEmpty) {
-      bool paperFound = true;
-      try {
-        paperFound = await _preprocessor.containsReceiptPaper(quality.preparedPath);
-      } catch (_) {
-        paperFound = true;
-      }
-      if (!paperFound) {
-        throw OcrFailure(
-          'Struk tidak terdeteksi pada foto.',
-          hint: 'Pastikan struk terlihat utuh dan mengisi sebagian besar '
-              'bingkai, lalu hindari latar gelap seperti keyboard.',
-        );
-      }
-      throw OcrFailure(
-        'Tidak ada teks yang terbaca pada struk.',
-        hint: 'Coba foto ulang dengan pencahayaan lebih terang dan '
-            'posisikan struk memenuhi bingkai.',
-      );
-    }
-
-    // Last resort for gallery imports that are stored sideways: the engine does not
-    // auto-rotate, so a receipt lying on its side yields a couple of stray
-    // lines. Try a quarter turn and keep the better reading.
-    if (!rawImage && raw.lineCount < 5) {
-      try {
-        final String rotatedPath = '${dir.path}/ocr_rotated_'
-            '${DateTime.now().millisecondsSinceEpoch}.jpg';
-        await _preprocessor.prepareRotated(
-          preparedPath: quality.preparedPath,
-          outputPath: rotatedPath,
-          degrees: 90,
-        );
-        final OcrRawResult rotatedRaw =
-            correctOcrText(await _requireEngine().recognize(rotatedPath));
-        final ParsedReceipt rotatedParsed = _parser.parse(rotatedRaw);
-        if (ReceiptParser.scoreOf(rotatedParsed) >
-            ReceiptParser.scoreOf(parsed)) {
-          raw = rotatedRaw;
-          parsed = rotatedParsed;
+    } finally {
+      for (final String path in tempFiles) {
+        try {
+          File(path).deleteSync();
+        } catch (_) {
+          // Missing or already gone — nothing to clean up.
         }
-      } catch (_) {
-        // Keep the original result.
       }
     }
-
-    onStage?.call(OcrStage.parsing);
-    onStage?.call(OcrStage.done);
-
-    developer.log(
-      'OCR selesai: ${raw.lineCount} baris, '
-      'store="${parsed.store}", items=${parsed.items.length}, '
-      'total=${parsed.total}, sumber=${parsed.source}, '
-      'brightness=${quality.brightness.toStringAsFixed(0)}, '
-      'blur=${quality.blurScore.toStringAsFixed(1)}, '
-      'rotated=${quality.rotationDegrees}°',
-      name: 'SmartReceipt.OCR',
-    );
-
-    return OcrScanResult(
-      sourcePath: sourcePath,
-      quality: quality,
-      raw: raw,
-      parsed: parsed,
-    );
   }
 
-  Future<void> dispose() => _engine?.dispose() ?? Future<void>.value();
+  Future<void> dispose() async => engine?.dispose();
 
   /// True when the first pass clearly lost the receipt structure.
   bool _isWeak(ParsedReceipt parsed) {
     if (parsed.items.isEmpty) {
       return true;
     }
-    // A receipt without a printed total, or one whose items do not reconcile
-    // with it, is a good candidate for a second look.
-    if (!parsed.totalFromReceipt) {
-      return true;
-    }
-    final int gap = (parsed.total + parsed.discountTotal - parsed.itemsTotal).abs();
-    return gap > 100;
+    return !ReceiptParser.reconciles(parsed);
   }
 
   /// Retries OCR on better-prepared variants of the image and keeps the best
-  /// reading. Each attempt is best-effort: a failure leaves the previous result
-  /// in place rather than failing the scan.
+  /// reading.
   Future<ParsedReceipt> _retryOcr({
+    required OcrEngine engine,
     required ImageQualityReport quality,
     required Directory dir,
     required OcrRawResult raw,
     required ParsedReceipt parsed,
+    required List<String> tempFiles,
     required void Function(OcrRawResult) onRaw,
   }) async {
     final int stamp = DateTime.now().millisecondsSinceEpoch;
     ParsedReceipt best = parsed;
     OcrRawResult bestRaw = raw;
 
-    Future<void> attempt(String path) async {
+    Future<OcrRawResult> attempt(String path) async {
       final OcrRawResult retryRaw =
-          correctOcrText(await _requireEngine().recognize(path));
+          correctOcrText(await engine.recognize(path));
       final ParsedReceipt retryParsed = _parser.parse(retryRaw);
-      if (ReceiptParser.scoreOf(retryParsed) > ReceiptParser.scoreOf(best)) {
+      if (candidateBeats(
+        candidateScore: ReceiptParser.scoreOf(retryParsed),
+        candidateConfidence: retryRaw.averageConfidence,
+        bestScore: ReceiptParser.scoreOf(best),
+        bestConfidence: bestRaw.averageConfidence,
+      )) {
         best = retryParsed;
         bestRaw = retryRaw;
       }
+      return retryRaw;
     }
 
-    // 1. Perspective correction — crop the receipt out of the surrounding frame
-    //    and correct any projective distortion. This runs first so subsequent
-    //    strategies operate on the tightest possible content region.
+    // 1. Perspective correction.
     try {
       final String perspPath = '${dir.path}/ocr_persp_$stamp.jpg';
       final String result = await _preprocessor.preparePerspectiveCorrected(
-        preparedPath: quality.preparedPath,
+        preparedPath: quality.detectionPath,
         outputPath: perspPath,
       );
+      tempFiles.add(perspPath);
       if (result == perspPath) {
         await attempt(perspPath);
       }
@@ -253,53 +274,64 @@ class OcrService {
       // Ignore and continue.
     }
 
-    // 2. Crop to the region that actually contains content. This is what fixes
-    //    a gallery photo where the receipt occupies a corner of the frame: the
-    //    crop is scaled up, so the characters get more pixels than a re-read of
-    //    the full frame could ever give them.
-    //
-    //    Paper bounds are preferred over ink bounds: on a photo taken on a desk
-    //    the keyboard is darker and larger than the print, so an ink-based box
-    //    swallows it. Ink bounds remain the fallback for tightly framed shots
-    //    where the paper fills the frame. OCR text bounds are the last resort,
-    //    since the first pass is exactly what failed.
-    ImageRegion? region;
-    try {
-      region = await _preprocessor.detectPaperBounds(quality.preparedPath);
-    } catch (_) {
-      region = null;
-    }
-    if (region == null) {
+    // 2. Crop + deskew (only if still weak).
+    if (_isWeak(best)) {
+      ImageRegion? region;
       try {
-        region = await _preprocessor.detectInkBounds(quality.preparedPath);
+        region = await _preprocessor.detectPaperBounds(quality.detectionPath);
       } catch (_) {
         region = null;
       }
-    }
-    region ??= _textBounds(raw);
-
-    if (region != null) {
-      final double imageArea = quality.width * quality.height.toDouble();
-      final double regionArea = region.width * region.height;
-      if (imageArea > 0 && regionArea / imageArea < 0.9) {
+      if (region == null) {
         try {
-          final String cropPath = '${dir.path}/ocr_crop_$stamp.jpg';
-          await _preprocessor.prepareCrop(
-            preparedPath: quality.preparedPath,
-            outputPath: cropPath,
-            left: region.left,
-            top: region.top,
-            right: region.right,
-            bottom: region.bottom,
-          );
-          await attempt(cropPath);
+          region = await _preprocessor.detectInkBounds(quality.detectionPath);
         } catch (_) {
-          // Ignore and continue with the other strategies.
+          region = null;
+        }
+      }
+      region ??= _textBounds(raw);
+
+      if (region != null) {
+        final double imageArea = quality.width * quality.height.toDouble();
+        final double regionArea = region.width * region.height;
+        if (imageArea > 0 && regionArea / imageArea < 0.9) {
+          try {
+            final String cropPath = '${dir.path}/ocr_crop_$stamp.jpg';
+            await _preprocessor.prepareCrop(
+              preparedPath: quality.preparedPath,
+              outputPath: cropPath,
+              left: region.left,
+              top: region.top,
+              right: region.right,
+              bottom: region.bottom,
+            );
+            tempFiles.add(cropPath);
+            await attempt(cropPath);
+
+            if (_isWeak(best) && _preprocessor.config.deskewAfterCrop) {
+              try {
+                final String deskewPath = '${dir.path}/ocr_deskew_$stamp.jpg';
+                final String result = await _preprocessor.prepareDeskewed(
+                  preparedPath: cropPath,
+                  outputPath: deskewPath,
+                );
+                if (result == deskewPath) {
+                  tempFiles.add(deskewPath);
+                  await attempt(deskewPath);
+                }
+              } catch (_) {
+                // Best effort.
+              }
+            }
+          } catch (_) {
+            // Ignore.
+          }
         }
       }
     }
 
-    // 3. Local binarisation, for faded thermal print and uneven lighting.
+    // 3. Local binarisation.
+    OcrRawResult? binaryRaw;
     if (_isWeak(best)) {
       try {
         final String binaryPath = '${dir.path}/ocr_binary_$stamp.jpg';
@@ -307,9 +339,52 @@ class OcrService {
           preparedPath: quality.preparedPath,
           outputPath: binaryPath,
         );
-        await attempt(binaryPath);
+        tempFiles.add(binaryPath);
+        binaryRaw = await attempt(binaryPath);
       } catch (_) {
         // Ignore.
+      }
+    }
+
+    // 4. Amount voting across same-resolution variants (only if still weak).
+    if (_isWeak(best)) {
+      try {
+        final String sharpenedPath = '${dir.path}/ocr_sharpened_$stamp.jpg';
+        final String sharpenedResult = await _preprocessor.prepareSharpened(
+          preparedPath: quality.preparedPath,
+          outputPath: sharpenedPath,
+        );
+        tempFiles.add(sharpenedPath);
+
+        final List<OcrRawResult> variants = <OcrRawResult>[];
+        if (sharpenedResult == sharpenedPath) {
+          variants.add(correctOcrText(await engine.recognize(sharpenedPath)));
+        }
+        OcrRawResult? binarized = binaryRaw;
+        if (binarized == null) {
+          final String binaryPath = '${dir.path}/ocr_binary_vote_$stamp.jpg';
+          await _preprocessor.prepareBinarized(
+            preparedPath: quality.preparedPath,
+            outputPath: binaryPath,
+          );
+          tempFiles.add(binaryPath);
+          binarized = correctOcrText(await engine.recognize(binaryPath));
+        }
+        variants.add(binarized);
+
+        final OcrRawResult voted = combineAmountVotes(raw, variants);
+        final ParsedReceipt votedParsed = _parser.parse(voted);
+        if (candidateBeats(
+          candidateScore: ReceiptParser.scoreOf(votedParsed),
+          candidateConfidence: voted.averageConfidence,
+          bestScore: ReceiptParser.scoreOf(best),
+          bestConfidence: bestRaw.averageConfidence,
+        )) {
+          best = votedParsed;
+          bestRaw = voted;
+        }
+      } catch (_) {
+        // Best effort.
       }
     }
 
@@ -317,8 +392,6 @@ class OcrService {
     return best;
   }
 
-  /// Bounding box of the recognized text. Used only as a fallback when pixel
-  /// based ink detection cannot produce a region.
   ImageRegion? _textBounds(OcrRawResult raw) {
     if (raw.lines.isEmpty) {
       return null;

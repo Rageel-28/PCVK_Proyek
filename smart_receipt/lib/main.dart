@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'ml/item_classifier.dart';
 import 'theme/app_colors.dart';
+import 'theme/currency_controller.dart';
 import 'providers/receipt_provider.dart';
-import 'screens/scan_receipt.dart';
 import 'screens/splash_screen.dart';
 import 'theme/theme_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await themeController.load();
+  await currencyController.load();
   runApp(const SmartReceiptApp());
 }
 
@@ -82,19 +84,30 @@ class _SmartReceiptAppState extends State<SmartReceiptApp>
         ChangeNotifierProvider<ReceiptProvider>(
           create: (_) => ReceiptProvider()..loadData(),
         ),
+        // Item category classifier. `load()` is deliberately not awaited: the
+        // splash must not wait for the ~2.2 MB of model assets (.bin contract +
+        // .tflite weights), and `load()` never throws,
+        // so a missing/corrupt asset just leaves `isReady` false and the item
+        // sheet keeps its manual category picker. `lazy: false` starts the load
+        // at startup so the model is warm before the user can type.
+        Provider<ItemClassifier>(
+          lazy: false,
+          create: (_) => ItemClassifier()..load(),
+          dispose: (_, ItemClassifier classifier) => classifier.dispose(),
+        ),
       ],
       child: ThemeScope(
         controller: themeController,
-        child: MaterialApp(
-          title: 'Smart Receipt',
-          debugShowCheckedModeBanner: false,
-          theme: _theme(AppPalette.light, Brightness.light),
-          darkTheme: _theme(AppPalette.dark, Brightness.dark),
-          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-          home: const SplashScreen(),
-          routes: {
-            '/scan': (_) => const ScanReceiptScreen(),
-          },
+        child: CurrencyScope(
+          controller: currencyController,
+          child: MaterialApp(
+            title: 'Smart Receipt',
+            debugShowCheckedModeBanner: false,
+            theme: _theme(AppPalette.light, Brightness.light),
+            darkTheme: _theme(AppPalette.dark, Brightness.dark),
+            themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+            home: const SplashScreen(),
+          ),
         ),
       ),
     );

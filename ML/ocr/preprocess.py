@@ -42,6 +42,79 @@ def denoise(gray: np.ndarray) -> np.ndarray:
     return out
 
 
+def normalize_illumination(gray: np.ndarray) -> np.ndarray:
+    """Ratakan bayangan dan pencahayaan tak merata memakai rasio latar lokal.
+
+    Hanya aktif untuk halaman utuh (``min(h, w) >= ILLUM_MIN_SIDE``) supaya
+    crop baris tunggal dan gambar uji kecil tidak berubah. Estimasi latar
+    memakai max-filter separabel + box-filter integer yang identik dengan
+    port Dart.
+    """
+    h, w = gray.shape
+    if min(h, w) < C.ILLUM_MIN_SIDE:
+        return gray
+    k = min(51, max(15, (min(h, w) // 25) | 1))
+    half = k // 2
+
+    p = np.pad(gray, ((0, 0), (half, half)), mode="edge")
+    hmax = p[:, :w].copy()
+    for d in range(1, k):
+        np.maximum(hmax, p[:, d : d + w], out=hmax)
+
+    pv = np.pad(hmax, ((half, half), (0, 0)), mode="edge")
+    bg = pv[:h, :].copy()
+    for d in range(1, k):
+        np.maximum(bg, pv[d : d + h, :], out=bg)
+
+    pb = np.pad(bg.astype(np.int64), ((half, half), (half, half)), mode="edge")
+    cs = np.zeros((h + 2 * half + 1, w + 2 * half + 1), dtype=np.int64)
+    cs[1:, 1:] = pb.cumsum(axis=0).cumsum(axis=1)
+    bsum = cs[k:, k:] - cs[:-k, k:] - cs[k:, :-k] + cs[:-k, :-k]
+    area = k * k
+    out = (gray.astype(np.int64) * (area * 255)) // np.maximum(bsum, 1)
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def gentle_contrast_lift(gray: np.ndarray, orig_p90: float | None = None) -> np.ndarray:
+    """Perkuat kontras lembut khusus foto kamera bertinta pudar (p1 > 45).
+
+    Dilewati pada scan/render berlatar putih murni (``orig_p90 >= 248``) agar
+    piksel anti-aliasing di antara angka berdekatan (``00``) tidak ikut
+    menghitam dan menyatu.
+    """
+    if gray.size == 0:
+        return gray
+    if orig_p90 is not None and orig_p90 >= 248.0:
+        return gray
+    lo = float(np.percentile(gray, 1))
+    hi = float(np.percentile(gray, 90))
+    if hi - lo < 25.0 or lo <= C.CONTRAST_LIFT_P1_MIN:
+        return gray
+    shift = lo * 0.75
+    scale = 250.0 / max(1.0, hi - shift)
+    out = np.rint((gray.astype(np.float32) - shift) * scale)
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def _close_2x2(binary: np.ndarray) -> np.ndarray:
+    """Closing biner 2x2 simetris (menutup putus 1 px pada goresan thermal)."""
+    h, w = binary.shape
+    if h < 2 or w < 2:
+        return binary
+    ink = binary > 0
+    # Dilasi 2x2 dengan jangkar kiri-atas (0, 0).
+    d = ink.copy()
+    d[:, :-1] |= ink[:, 1:]
+    d[:-1, :] |= ink[1:, :]
+    d[:-1, :-1] |= ink[1:, 1:]
+    # Erosi 2x2 dengan jangkar komplementer kanan-bawah (1, 1) -> bebas geser.
+    e = d.copy()
+    e[:, 1:] &= d[:, :-1]
+    e[1:, :] &= d[:-1, :]
+    e[1:, 1:] &= d[:-1, :-1]
+    return (e.astype(np.uint8)) * C.INK
+
+
 def sauvola(
     gray: np.ndarray,
     window: int | None = None,
@@ -86,23 +159,26 @@ def sauvola(
 
     # Sauvola gagal di daerah gelap yang lebar dan seragam: di situ mean
     # lokal ikut turun, jadi ambangnya berada di bawah piksel itu sendiri.
-    # Barcode dan blok tinta padat jadi berlubang. Tambal dengan ambang
-    # global yang ditaksir dari kertas (persentil terang) dan tinta
-    # (persentil gelap) — bukan Otsu, karena Otsu bergeser ke nilai tinta
-    # saat tinta hanya menempati sebagian kecil citra.
+    # Barcode dan blok tinta padat jadi berlubang. Tambal hanya pada piksel
+    # yang benar-benar sangat gelap (bukan bayangan/lipatan kertas) agar
+    # foto dengan pencahayaan tidak merata tidak berubah jadi tinta penuh.
     if img.size:
         paper = float(np.percentile(img, 80))
         ink_ref = float(np.percentile(img, 2))
         if paper - ink_ref > 20:
-            solid = img < (paper + ink_ref) / 2.0
+            solid_thr = min(
+                C.SAUVOLA_SOLID_MAX,
+                ink_ref + C.SAUVOLA_SOLID_FRAC * (paper - ink_ref),
+            )
+            solid = img < solid_thr
             local = local | solid
 
     return (local.astype(np.uint8)) * C.INK
 
 
-def binarize(gray: np.ndarray) -> np.ndarray:
+def binarize(gray: np.ndarray, window: int | None = None) -> np.ndarray:
     """Denoise + Sauvola. Keluaran 255 = tinta, 0 = kertas."""
-    return sauvola(denoise(gray))
+    return sauvola(denoise(gray), window=window)
 
 
 @dataclass(frozen=True)
@@ -113,6 +189,7 @@ class Prepared:
     binary: np.ndarray      # biner setelah upscale, 255 = tinta
     scale: float            # faktor upscale yang diterapkan
     skew: float = 0.0       # sudut koreksi yang diterapkan (derajat)
+    char_height: float = 0.0  # perkiraan tinggi glyph (px) pada citra biner final
 
 
 def _profile_score(binary: np.ndarray) -> float:
@@ -214,63 +291,44 @@ def deskew(binary: np.ndarray, max_angle: float | None = None) -> tuple[np.ndarr
 
 
 def estimate_line_height(binary: np.ndarray) -> float:
-    """Perkiraan tinggi baris dari median tinggi komponen tinta.
+    """Perkiraan tinggi baris dari persentil-75 tinggi komponen glyph.
 
-    Dipakai untuk memutuskan berapa banyak upscale dibutuhkan supaya glyph
-    mencapai ukuran yang dilihat classifier saat latih (32 px).
+    Menyaring bintik noise (<6 px / luas <10) dan blob non-karakter (>15%
+    tinggi citra) supaya tekstur kertas kusut tidak menyeret skala upscale
+    ke 4-5x. Bila seluruh komponen kecil (citra sangat kecil), fallback ke
+    seluruh kontur dengan luas >= 3.
     """
+    h_img, _w_img = binary.shape
     contours, _ = cv2.findContours(
         binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
     )
     if not contours:
         return 0.0
 
-    # Persentil ke-75, bukan median. Median biasa mudah jatuh ke komponen
-    # kecil: halaman dengan banyak garis pemisah (``-----``) menyumbang
-    # ratusan potongan setinggi 2-4 px sehingga median ikut mengecil
-    # (terukur 4 px padahal teks 10 px), dan upscale jadi berlebihan.
-    # Persentil ke-75 tetap mewakili tinggi huruf karena huruf mengisi
-    # sebagian besar komponen.
-    heights = [
-        cv2.boundingRect(c)[3]
-        for c in contours
-        if cv2.contourArea(c) >= 3
-    ]
-    if not heights:
+    heights: list[int] = []
+    fallback: list[int] = []
+    max_ch = max(12.0, 0.15 * h_img)
+    for c in contours:
+        area = cv2.contourArea(c)
+        if area < 3:
+            continue
+        ch = cv2.boundingRect(c)[3]
+        fallback.append(ch)
+        if ch >= 6 and ch <= max_ch and area >= 10:
+            heights.append(ch)
+    picked = heights if heights else fallback
+    if not picked:
         return 0.0
-    return float(np.percentile(heights, 75))
+    return float(np.percentile(picked, 75))
 
 
-def _paper_mask(gray: np.ndarray) -> np.ndarray | None:
-    """Mask daerah kertas (blob terang terbesar) bila ada latar gelap.
-
-    Foto struk yang dipegang di atas kain/meja gelap punya masalah: patch
-    solid global di :func:`sauvola` memakai persentil-2 sebagai acuan tinta,
-    dan di citra seperti itu persentil-2 jatuh ke **latar gelap**, bukan
-    tinta. Akibatnya seluruh latar menjadi tinta dan semua baris menyatu.
-
-    Fungsi ini mencari blob terang terbesar (kertasnya). Bila blob itu
-    **menyentuh keempat tepi** bingkai, struk memenuhi bingkai dan tidak ada
-    latar — kembalikan ``None`` supaya praproses berjalan seperti biasa.
-    Bila blob dikelilingi latar (atau hanya menempel sebagian tepi), kembalikan
-    mask-nya; pemanggil akan memotong citra ke blob itu dan membuang tinta di
-    luarnya.
-    """
-    if gray.size == 0:
-        return None
-    paper_tone = float(np.percentile(gray, 90))
-    threshold = paper_tone * C.PAPER_MASK_THRESHOLD_FRAC
+def _extract_paper_blob(
+    gray: np.ndarray, threshold: float, close_k: int
+) -> np.ndarray | None:
+    """Cari blob kertas terbesar di atas ``threshold`` dan tutup lubang dalamnya."""
     mask = (gray > threshold).astype(np.uint8) * C.INK
-
-    # Open dulu untuk memotong "jembatan" terang tipis yang menghubungkan
-    # kertas dengan kilau latar, lalu close untuk menutup lubang teks sehingga
-    # kertas menjadi satu blob utuh.
-    open_k = C.PAPER_MASK_OPEN
-    close_k = C.PAPER_MASK_CLOSE
-    if open_k % 2 == 0:
-        open_k += 1
-    if close_k % 2 == 0:
-        close_k += 1
+    open_k = C.PAPER_MASK_OPEN | 1
+    close_k = close_k | 1
     mask = cv2.morphologyEx(
         mask, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (open_k, open_k))
     )
@@ -289,16 +347,59 @@ def _paper_mask(gray: np.ndarray) -> np.ndarray | None:
     out = np.zeros_like(mask)
     out[labels == best] = C.INK
 
-    # Menyentuh keempat tepi = struk memenuhi bingkai, tidak ada latar.
+    # Isi rentang horizontal per baris: kertas struk utuh di bagian dalam,
+    # jadi lubang karena teks gelap/bayangan tipis tidak boleh menghapus huruf.
+    for row in range(out.shape[0]):
+        xs = np.flatnonzero(out[row])
+        if xs.size >= 2:
+            out[row, xs[0] : xs[-1] + 1] = C.INK
+
+    # Anggap menyentuh tepi hanya bila >= 10% panjang tepi tsb tertutup kertas,
+    # supaya ujung sudut kecil (mis. 6% tepi bawah) tidak membuang masker kertas
+    # tahap 1 yang sudah bersih memisahkan latar gelap.
+    edge_min = 0.10
     touches_all = (
-        (out[0, :] == C.INK).any()
-        and (out[-1, :] == C.INK).any()
-        and (out[:, 0] == C.INK).any()
-        and (out[:, -1] == C.INK).any()
+        float((out[0, :] == C.INK).mean()) >= edge_min
+        and float((out[-1, :] == C.INK).mean()) >= edge_min
+        and float((out[:, 0] == C.INK).mean()) >= edge_min
+        and float((out[:, -1] == C.INK).mean()) >= edge_min
     )
     if touches_all:
         return None
     return out
+
+
+def _paper_mask(gray: np.ndarray) -> np.ndarray | None:
+    """Mask daerah kertas (blob terang terbesar) bila ada latar gelap/objek luar.
+
+    Tahap 1 memakai ambang ``0.60 * p90`` untuk foto struk di atas kain/meja
+    gelap. Bila ambang itu menyentuh keempat tepi (mis. kertas putih di atas
+    meja abu-abu terang yang diapit printer hitam), namun citra jelas punya
+    >= 12% piksel gelap, tahap 2 mengisolasi kertas putih dengan ``0.85 * p95``.
+    Tahap 2 hanya diterima jika benar-benar menyempitkan lebar kertas
+    (``<= 85%`` lebar citra) sambil mempertahankan tinggi (``>= 65%``), agar
+    tidak memotong separuh atas struk penuh yang bercahaya lebih redup.
+    """
+    if gray.size == 0:
+        return None
+    paper_tone = float(np.percentile(gray, 90))
+    primary = _extract_paper_blob(
+        gray, paper_tone * C.PAPER_MASK_THRESHOLD_FRAC, C.PAPER_MASK_CLOSE
+    )
+    if primary is not None:
+        return primary
+
+    p95 = float(np.percentile(gray, 95))
+    dark_ratio = float((gray < p95 * C.PAPER_MASK_DARK_FRAC).mean())
+    if dark_ratio >= C.PAPER_MASK_DARK_MIN_RATIO:
+        secondary = _extract_paper_blob(
+            gray, p95 * C.PAPER_MASK_BRIGHT_FRAC, C.PAPER_MASK_BRIGHT_CLOSE
+        )
+        if secondary is not None:
+            _x, _y, bw, bh = _largest_bbox(secondary)
+            if bw <= 0.85 * gray.shape[1] and bh >= 0.65 * gray.shape[0]:
+                return secondary
+    return None
 
 
 def _rotate_mask(mask: np.ndarray, angle: float) -> np.ndarray:
@@ -334,9 +435,15 @@ def artifact_mask(binary: np.ndarray) -> np.ndarray:
         (binary > 0).astype(np.uint8), connectivity=8
     )
     drop = np.zeros(n, bool)
+    is_page = h >= w * 0.5 and h >= 120
     for label in range(1, n):
+        lx = int(stats[label, cv2.CC_STAT_LEFT])
+        ty = int(stats[label, cv2.CC_STAT_TOP])
         cw = int(stats[label, cv2.CC_STAT_WIDTH])
         ch = int(stats[label, cv2.CC_STAT_HEIGHT])
+        touches_border = (
+            lx == 0 or ty == 0 or (lx + cw) >= w or (ty + ch) >= h
+        )
         huge = (
             cw > C.ARTIFACT_MAX_WIDTH_FRAC * w
             and ch > C.ARTIFACT_MAX_HEIGHT_FRAC * h
@@ -345,7 +452,11 @@ def artifact_mask(binary: np.ndarray) -> np.ndarray:
             ch > C.ARTIFACT_FULL_HEIGHT_FRAC * h
             and cw < C.ARTIFACT_THIN_WIDTH_FRAC * w
         )
-        if huge or tall:
+        border_tall = (
+            is_page and touches_border and ch > C.ARTIFACT_BORDER_HEIGHT_FRAC * h
+        )
+        too_tall = is_page and ch > C.ARTIFACT_ANY_HEIGHT_FRAC * h
+        if huge or tall or border_tall or too_tall:
             drop[label] = True
     mask[drop[labels]] = 255
     return mask
@@ -400,6 +511,26 @@ def prepare(gray: np.ndarray, target_line_height: float | None = None) -> Prepar
         target_line_height = C.TARGET_LINE_HEIGHT
 
     base = to_gray(gray)
+    orig_scale = 1.0
+    if max(base.shape) > C.MAX_INPUT_SIDE:
+        f = C.MAX_INPUT_SIDE / float(max(base.shape))
+        base = cv2.resize(
+            base,
+            (int(round(base.shape[1] * f)), int(round(base.shape[0] * f))),
+            interpolation=cv2.INTER_AREA,
+        )
+        orig_scale = f
+    elif base.shape[1] > base.shape[0] * 3 and base.shape[0] > 64:
+        # Crop baris tunggal beresolusi tinggi (mis. 1300x90 dari foto 3000px):
+        # perkecil ke tinggi ~56px agar jendela Sauvola 25px tidak melubangi huruf.
+        f = 56.0 / float(base.shape[0])
+        base = cv2.resize(
+            base,
+            (int(round(base.shape[1] * f)), int(round(base.shape[0] * f))),
+            interpolation=cv2.INTER_AREA,
+        )
+        orig_scale = f
+
     paper = _paper_mask(base)
 
     # 0. Potong ke daerah kertas bila ada latar gelap di sekelilingnya.
@@ -416,8 +547,27 @@ def prepare(gray: np.ndarray, target_line_height: float | None = None) -> Prepar
         else:
             paper = None
 
-    # 1. Binarisasi awal, hanya untuk menaksir sudut.
+    # 0b. Normalisasi iluminasi & peregangan kontras lembut untuk foto kamera
+    #     berbayangan atau bertinta thermal pudar (scan putih murni tidak di-lift).
+    orig_p90 = float(np.percentile(base, 90)) if base.size else 255.0
+    base = gentle_contrast_lift(normalize_illumination(base), orig_p90=orig_p90)
+
+    # 1. Binarisasi awal, hanya untuk menaksir sudut: buang area di luar
+    #    masker kertas dan artefak tepi dulu supaya objek latar (mis. tepi
+    #    horizontal printer/meja) tidak menarik sudut ke 0° alih-alih sudut teks.
     probe = binarize(base)
+    if paper is not None and min(probe.shape) >= 60:
+        kp = int(max(3, round(C.PAPER_MASK_ERODE_FRAC * min(probe.shape))))
+        if kp % 2 == 0:
+            kp += 1
+        probe_paper = cv2.erode(
+            paper, cv2.getStructuringElement(cv2.MORPH_RECT, (kp, kp))
+        )
+        masked_probe = probe.copy()
+        masked_probe[probe_paper == 0] = 0
+        if (masked_probe == C.INK).any():
+            probe = masked_probe
+    _strip_artifacts(probe)
     angle = estimate_skew(probe)
 
     # 2. Putar citra grayscale (bukan biner): rotasi pada grayscale dengan
@@ -438,15 +588,23 @@ def prepare(gray: np.ndarray, target_line_height: float | None = None) -> Prepar
     height = estimate_line_height(binary)
     scale = 1.0
     if height > 0:
-        scale = float(np.clip(target_line_height / height, 1.0, C.MAX_UPSCALE))
+        scale = float(np.clip(target_line_height / height, C.MIN_SCALE, C.MAX_UPSCALE))
 
-    if scale > 1.01:
+    if abs(scale - 1.0) > 0.05:
         size = (
             int(round(base.shape[1] * scale)),
             int(round(base.shape[0] * scale)),
         )
-        up = cv2.resize(base, size, interpolation=cv2.INTER_CUBIC)
-        binary = binarize(up)
+        interp = cv2.INTER_CUBIC if scale > 1.0 else cv2.INTER_AREA
+        up = cv2.resize(base, size, interpolation=interp)
+        # Jendela Sauvola ikut membesar secara terbatas saat upscale agar huruf
+        # tidak berlubang pada skala 3-5x, namun dibatasi <= SAUVOLA_WINDOW_MAX
+        # supaya angka berdekatan ("00") tidak menyatu.
+        win = min(
+            C.SAUVOLA_WINDOW_MAX,
+            max(C.SAUVOLA_WINDOW, int(round(C.SAUVOLA_WINDOW * max(1.0, scale)))),
+        )
+        binary = binarize(up, window=win)
         # Binarisasi ulang memperkenalkan lagi latar gelap sebagai tinta.
         _strip_artifacts(binary)
         if paper is not None:
@@ -465,7 +623,16 @@ def prepare(gray: np.ndarray, target_line_height: float | None = None) -> Prepar
         )
         binary[paper == 0] = 0
 
-    return Prepared(gray=base, binary=binary, scale=scale, skew=angle)
+    # 5. Closing 2x2 ringan: menyambung celah 1 px pada goresan thermal pudar.
+    binary = _close_2x2(binary)
+
+    return Prepared(
+        gray=base,
+        binary=binary,
+        scale=scale * orig_scale,
+        skew=angle,
+        char_height=height * scale,
+    )
 
 
 def _largest_bbox(mask: np.ndarray) -> tuple[int, int, int, int]:

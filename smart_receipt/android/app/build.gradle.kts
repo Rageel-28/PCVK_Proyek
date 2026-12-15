@@ -19,9 +19,10 @@ android {
         applicationId = "com.example.smart_receipt"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        // ML Kit text recognition requires API 21+; runtime camera/gallery
-        // permissions require 23+, so enforce at least 23.
-        minSdk = maxOf(flutter.minSdkVersion, 23)
+        // Runtime camera/gallery permissions require 23+, and flutter_litert
+        // (LiteRT runtime for item category classification) ships native libs
+        // built for API 24+, so enforce at least 24.
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)

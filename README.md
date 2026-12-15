@@ -10,34 +10,33 @@ mengklasifikasikan item ke kategori secara otomatis.
 
 ---
 
-## Status (per 19 Nov 2026)
+## Status (per 23 Nov 2026)
 
-> Tanggal status ini mengikuti tanggal working tree saat dokumentasi
-> ditulis. Repo berada dalam keadaan mid-migration: sebagian perubahan
-> (pipeline pure-ML baru, aset `assets/ocr/`, port Dart) belum di-commit
-> dan hanya ada di working tree.
+Pipeline OCR klasik **pure-ML** (basis arsitektur Aldi yang ditingkatkan
+dengan pelatihan hibrida karakter asli `ML/Dataset Citra` + sintetis serta
+praproses foto nyata) sudah lengkap, terintegrasi penuh, dan berjalan di
+aplikasi Flutter:
 
-Pipeline OCR klasik **pure-ML** sudah lengkap dan berjalan di aplikasi:
-
-- **Rujukan Python** (`ML/ocr/`) — melatih model dan mengekspor JSON.
+- **Rujukan Python** (`ML/ocr/`) — panen karakter asli (`harvest_real.py`),
+  render sintetis (`render_dataset.py`), pelatihan `LinearSVC` 1.844-dim +
+  `CharLM` 5-gram + `Lexicon` + `Templates`, dan benchmark multi-suite
+  (`benchmark_real.py`).
 - **Port Dart** (`smart_receipt/lib/ocr/classical/`, 16 file) — pipeline
   yang sama, diimplementasikan ulang dalam Dart murni dan dijalankan di
   isolate terpisah di perangkat.
-- Keduanya dijaga identik oleh **uji paritas** (`flutter test`).
-
-Yang **dihapus** dari repo: implementasi OCR klasik versi lama (fitur &
-parameter berbeda), Google ML Kit, dataset COCO (771 gambar), CSV sintetis
-PBL, dan aset SVM lama. Metode HOG + LinearSVC **tetap dipakai** — tetapi
-dalam implementasi baru di `ML/ocr/` dan `lib/ocr/classical/`.
+- Keduanya dijaga identik oleh **uji paritas** (`flutter test`: 200 golden
+  vectors sintetis+asli + `receipts_v2` + foto nyata).
 
 | Komponen | Status |
 |---|---|
-| `ML/ocr/` — pipeline Python pure-ML (rujukan + pelatihan) | ✅ Ada |
-| `smart_receipt/lib/ocr/classical/` — port Dart (produksi) | ✅ Aktif |
-| Aset model (`assets/ocr/`: char_clf, lm, lexicon, templates) | ✅ Termasuk build |
-| Parser struk (`receipt_parser.dart`) | ✅ Aktif |
-| Klasifikasi kategori (TF-IDF + Naive Bayes on-device) | ✅ Aktif |
-| Folder `ML/` lama (dataset COCO, CSV sintetis, SVC lama) | ❌ Dihapus (riwayat di git) |
+| `ML/ocr/` — pipeline Python pure-ML (hibrida karakter asli + sintetis) | ✅ Aktif (`220/220` pytest) |
+| `smart_receipt/lib/ocr/classical/` — port Dart (produksi) | ✅ Aktif (`178/178` flutter test) |
+| Aset model (`assets/ocr/`: `char_clf`, `lm`, `lexicon`, `templates` — 1,60 MB) | ✅ Termasuk build |
+| `ML/Dataset Citra/` + COCO ZIP + `transcripts_real.json` (622 struk asli) | ✅ Tersimpan lengkap |
+| `ML/uts/`, `Document/`, notebook & model klasifikasi kategori | ✅ Tersimpan lengkap |
+| Parser struk (`receipt_parser.dart`) | ✅ Aktif (termasuk perbaikan `Disc.` & alamat) |
+| Build iOS CI (`.github/workflows/build_ios.yml`, `macos-15-intel`) | ✅ Siap rilis |
+| `ML/ocr_classical_legacy/` — arsip laporan & grafik pipeline lama | 📦 Arsip |
 
 > Dokumentasi lengkap ada di folder [`docs/`](docs/README.md). Mulai dari
 > [Ringkasan Proyek](docs/01-ringkasan-proyek.md).
@@ -48,9 +47,12 @@ dalam implementasi baru di `ML/ocr/` dan `lib/ocr/classical/`.
 
 ```
 PCVK_Proyek/
-├── ML/                         ← pipeline OCR pure-ML (Python)
-│   ├── ocr/                    ← config, praproses, fitur, latih, decode, evaluasi
-│   ├── tests/                  ← pytest
+├── ML/                         ← pipeline OCR pure-ML + dataset & laporan
+│   ├── ocr/                    ← pipeline aktif (praproses, panen asli, fitur, latih, decode, benchmark)
+│   ├── tests/                  ← pytest (220 unit test)
+│   ├── Dataset Citra/          ← 622 foto struk asli + transcripts_real.json
+│   ├── uts/                    ← laporan & notebook UTS PBL ML
+│   ├── ocr_classical_legacy/   ← arsip hasil & grafik pipeline lama
 │   └── README.md               ← detail metodologi & hasil evaluasi
 ├── smart_receipt/              ← aplikasi Flutter
 │   ├── lib/
@@ -61,11 +63,11 @@ PCVK_Proyek/
 │   │   ├── providers/          ← state management (provider)
 │   │   ├── models/             ← model data & taksonomi kategori
 │   │   └── helpers/            ← SQLite (sqflite)
-│   ├── assets/                 ← model JSON (OCR & klasifikasi)
-│   └── test/                   ← pengujian + fixtures
-├── docs/                       ← dokumentasi proyek
-├── testdata/real/              ← foto struk asli untuk pengujian manual
-└── Document/                   ← dokumen kuliah (proposal PBL, SKPL, audit)
+│   ├── assets/                 ← model JSON (OCR 1,60 MB & klasifikasi)
+│   └── test/                   ← pengujian + fixtures + golden vectors
+├── docs/                       ← dokumentasi proyek (01–14)
+├── testdata/                   ← struk uji nyata (real/, user/, random/)
+└── Document/                   ← dokumen kuliah (proposal PBL, SKPL, Panduan ML)
 ```
 
 ---

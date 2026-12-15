@@ -1,90 +1,1505 @@
 {
-  "_comment": "Dataset evaluasi dummy untuk model TF-IDF + Naive Bayes. Label adalah kelas asli model (15 kelas). Ganti dengan data struk nyata ketika tersedia.",
-  "samples": [
-    {"text": "INDOMIE GORENG SPECIAL", "label": "Makanan"},
-    {"text": "MIE INSTAN KUAH AYAM", "label": "Makanan"},
-    {"text": "NASI GORENG SPESIAL", "label": "Makanan"},
-    {"text": "AYAM GEPREK SAOS", "label": "Makanan"},
-    {"text": "TELUR AYAM 1 KG", "label": "Makanan"},
-    {"text": "ROTI TAWAR GANDUM", "label": "Makanan"},
-    {"text": "BISKUIT OREO 133GR", "label": "Makanan"},
-    {"text": "KERUPUK UDANG", "label": "Makanan"},
-    {"text": "SARDEN ABC TOMAT", "label": "Makanan"},
-    {"text": "TEMPE MENDOAN", "label": "Makanan"},
-
-    {"text": "AQUA 600ML", "label": "Minuman"},
-    {"text": "TEH BOTOL SOSRO", "label": "Minuman"},
-    {"text": "KOPI KAPAL API SACHET", "label": "Minuman"},
-    {"text": "SUSU ULTRA MILK 250ML", "label": "Minuman"},
-    {"text": "MINUMAN ISOTONIK MIZONE", "label": "Minuman"},
-    {"text": "POCARI SWEAT 500ML", "label": "Minuman"},
-    {"text": "SPRITE 390ML", "label": "Minuman"},
-    {"text": "YAKULT 5 PCS", "label": "Minuman"},
-
-    {"text": "PERTALITE 5 LITER", "label": "Transportasi"},
-    {"text": "PERTAMAX TURBO", "label": "Transportasi"},
-    {"text": "BENSIN PERTAMINA", "label": "Transportasi"},
-    {"text": "TIKET BUS ANTARKOTA", "label": "Transportasi"},
-    {"text": "PARKIR MAL", "label": "Transportasi"},
-    {"text": "GOJEK RIDE", "label": "Transportasi"},
-    {"text": "TARIF TOL JAGORAWI", "label": "Transportasi"},
-
-    {"text": "TOKEN LISTRIK PLN 100RB", "label": "Tagihan & Utilitas"},
-    {"text": "PDAM AIR BULAN SEPTEMBER", "label": "Tagihan & Utilitas"},
-    {"text": "INTERNET INDIHOME", "label": "Tagihan & Utilitas"},
-    {"text": "PULSA TELKOMSEL 50000", "label": "Tagihan & Utilitas"},
-
-    {"text": "TISU PASEO 250S", "label": "Rumah Tangga"},
-    {"text": "DETERJEN RINSO 800GR", "label": "Rumah Tangga"},
-    {"text": "SABUN CUCI SUNLIGHT", "label": "Rumah Tangga"},
-    {"text": "PEWANGI MOLTO 1L", "label": "Rumah Tangga"},
-    {"text": "SAPU IJUK", "label": "Rumah Tangga"},
-    {"text": "EMBER PLASTIK 20L", "label": "Rumah Tangga"},
-    {"text": "KARBOL WIPOL 800ML", "label": "Rumah Tangga"},
-
-    {"text": "SABUN LIFEBUOY BATANG", "label": "Perawatan Diri"},
-    {"text": "SHAMPOO PANTENE 170ML", "label": "Perawatan Diri"},
-    {"text": "PASTA GIGI PEPSODENT", "label": "Perawatan Diri"},
-    {"text": "DEODORAN NIVEA ROLL ON", "label": "Perawatan Diri"},
-    {"text": "LOTION GARNIER 100ML", "label": "Perawatan Diri"},
-    {"text": "PARFUM WARDAH", "label": "Perawatan Diri"},
-
-    {"text": "OBAT PARACETAMOL 500MG", "label": "Kesehatan"},
-    {"text": "VITAMIN C IPI", "label": "Kesehatan"},
-    {"text": "BODREX MIGRA", "label": "Kesehatan"},
-    {"text": "PLESTER HANSAPLAST", "label": "Kesehatan"},
-    {"text": "BETADINE SOLUTION", "label": "Kesehatan"},
-
-    {"text": "CHARGER HP 20W", "label": "Elektronik"},
-    {"text": "POWER BANK 10000MAH", "label": "Elektronik"},
-    {"text": "KABEL USB TYPE C", "label": "Elektronik"},
-    {"text": "EARPHONE BLUETOOTH", "label": "Elektronik"},
-    {"text": "FLASH DISK 32GB", "label": "Elektronik"},
-    {"text": "LAMPU LED 12W", "label": "Elektronik"},
-
-    {"text": "KAOS POLOS COTTON", "label": "Pakaian & Fashion"},
-    {"text": "KEMEJA BATIK LENGAN PANJANG", "label": "Pakaian & Fashion"},
-    {"text": "CELANA JEANS LEVIS", "label": "Pakaian & Fashion"},
-    {"text": "JAKET BOMBER", "label": "Pakaian & Fashion"},
-    {"text": "SEPATU SNEAKERS", "label": "Pakaian & Fashion"},
-    {"text": "SANDAL JEPIT SWALLOW", "label": "Pakaian & Fashion"},
-
-    {"text": "BUKU TULIS SIDU 38 LEMBAR", "label": "Pendidikan & ATK"},
-    {"text": "PULPEN STANDARD AE7", "label": "Pendidikan & ATK"},
-    {"text": "BUKU KURSUS BAHASA INGGRIS", "label": "Pendidikan & ATK"},
-
-    {"text": "POPOK BAYI PAMPERS M", "label": "Bayi & Anak"},
-    {"text": "SUSU FORMULA BAYI 400GR", "label": "Bayi & Anak"},
-    {"text": "MAINAN EDUKASI ANAK", "label": "Bayi & Anak"},
-
-    {"text": "MAKANAN KUCING WHISKAS", "label": "Hewan Peliharaan"},
-    {"text": "PASIR KUCING 5KG", "label": "Hewan Peliharaan"},
-
-    {"text": "TIKET BIOSKOP XXI", "label": "Hiburan & Hobi"},
-    {"text": "VOUCHER GAME ONLINE", "label": "Hiburan & Hobi"},
-    {"text": "LANGGANAN NETFLIX", "label": "Hiburan & Hobi"},
-
-    {"text": "ROKOK GUDANG GARAM 12", "label": "Rokok & Tembakau"},
-    {"text": "ROKOK SAMPOERNA MILD", "label": "Rokok & Tembakau"}
-  ]
+ "_comment": "Data evaluasi gate akurasi aset. Diambil dari split TEST Dataset_SmartReceipt_Sintetis.csv (produk tidak pernah dilihat model, duplikat verbatim terhadap train sudah dibuang), berimbang per label. `raw` adalah teks MENTAH seperti keluaran OCR; aplikasi menormalkannya sendiri sebelum memprediksi. `categoryId` adalah kebenaran dasar: id kategori aplikasi dari `label_to_category_id` artefak model. Dibangkitkan oleh ML/make_fixtures.py.",
+ "samples": [
+  {
+   "raw": "Goo.N Pants",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "65973175 Goo.N Pants",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "Dancow Batita",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "DANCOWBATITA",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "6673773525472 Dancow Batita",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "Chil Kid",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "CHILKID",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "433279159342 CHILKID",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "Promina Bubur Bayi",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "PROMINA BUBUR",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "PROMINA BUBUR BY",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "PROMINA BUBURBAYI",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "PROMINA BUBUR BA",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "PROMINA BAYI",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "PRMNA BUBUR BAYI",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "Minyak Telon My Baby",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "MNY TELON MY BAB",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "MYK TELON MY BABY",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "MINYAK TELON MY",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "MINYAK TELON MY BA",
+   "kategori": "Bayi & Anak",
+   "categoryId": 9
+  },
+  {
+   "raw": "Kabel Data USB Type-C",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "KBL DATA USB TYPE-C",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "KABEL DT USB TYPE-C",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "KBL DT USB TYPE-C",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "KABEL DATA USB TYP",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "KABELDATAUSBTYPE-C",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "KABEL DATA TYPE-C",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "KABEL USB TYPE-C",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "Charger Samsung 25W",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "CHARGER SAMSUNG",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "CHRGR SAMSUNG 25W",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "CHARGER SAMSUN",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "CHARGERSAMSUNG 25W",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "CHARGER 25W",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "CHRGR SAMSUNG 25",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "61423243 CHARGER SAMSUNG",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "Adaptor Charger Anker",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "ADAPTOR CHARGE",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "ADAPTOR CHARGER AN",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "ADPTR CHARGER ANKER",
+   "kategori": "Elektronik",
+   "categoryId": 7
+  },
+  {
+   "raw": "Whiskas Makanan Kucing",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "WHISKAS MAKANA",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "WHISKAS MAKANAN KU",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "2 WHISKAS MAKANAN",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "WHISKAS KUCING",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "WHISKAS MKN KUCING",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "WHISKAS MAKANAN KCNG",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "WHISKAS MAKANAN KUCI",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "Felix Makanan Kucing",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "FELIX MAKANAN",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "FELIX MKN KUCING",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "FELIX MAKANAN KUCI",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "FELIX MKN KCNG",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "FELIX MAKANAN KCNG",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "FELIX MKNN KUCING",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "FELIX KUCING",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "4 Royal Canin Kitten",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "ROYAL CANIN KITT",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "ROYAL CANIN",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "ROYAL CANIN KI",
+   "kategori": "Hewan Peliharaan",
+   "categoryId": 9
+  },
+  {
+   "raw": "Voucher Google Play",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "4 VCR GOOGLE PLAY",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "VCHR GOOGLE PLAY",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "VOUCHER GOOGLE",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "VOUCHER GOOGLE P",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "VCR GOOGLE PLA",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "VOUCHERGOOGLEPLAY",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "VOUCHER PLAY",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "Langganan Spotify Premium",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "LANGGANAN SPOTIFY PREMIU",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "LANGGANAN SPOTIFY",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "LNGGNN SPTFY PRMM",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "LANGGANAN PREMIUM",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "LGN SPOTIFY PREM",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "LANGGANAN SPOTIFY PRM",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "LGN SPOTIFY PREMIUM",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "Langganan Disney+ Hotstar",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "LANGGANAN HOTSTAR",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "LGN DISNEY+ HOTSTAR",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "LANGGANAN DISNEY+",
+   "kategori": "Hiburan & Hobi",
+   "categoryId": 9
+  },
+  {
+   "raw": "Oskadon",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "Vicks Formula 44",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "VICKSFORMULA 44",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "VICKS 44",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "Ultraflu",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "ULTRFLU",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "Paratusin",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "PRTSN",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "Koyo Salonpas",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "KOYO SLNPS",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "KOYOSALONPAS",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "Alkohol 70%",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "ALKHL 70%",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "Fish Oil Omega 3",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "FISH OIL 3",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "FISH OMEGA 3",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "FISHOILOMEGA 3",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "881156322539 FISHOILOMEGA 3",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "Antimo",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "Oralit",
+   "kategori": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "Ongkos Kirim J&T",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "ONGK KRM J&T",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "ONGKOS J&T",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "1 ONGKOS KIRIMJ&T",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "ONGK KIRIM J&T",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "2 ONGKOS KIRIM J",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "ONGKOS KRM J&T",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "085813410392 ONGK KIRIM J&T",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "Sumbangan Panti Asuhan",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "SUMBANGAN ASUHAN",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "SUMBANGAN PANTI ASUH",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "SUMBANGAN PANTI AS",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "SUMBANGANPANTIASUHAN",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "3 SUMBANGAN PANT",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "SUMBANGAN PANTI",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "SMBNGN PANTI ASUHAN",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "158321443458 3 SUMBANGAN PANT",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "Biaya Notaris",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "BIA NOTARIS",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "BY NOTARIS",
+   "kategori": "Lainnya",
+   "categoryId": 9
+  },
+  {
+   "raw": "Indomie Ayam Bawang",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE AYAM BAWAN",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE AY BAWANG 69G",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE AYAM BW 69GR",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE AYAM 69 G",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE AYAM BAW",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE BAWANG",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE AYAM BWG 69",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDME AYAM BAWANG",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE AYM BAWANG 69 G",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "635110203830 INDOMIE AYAM BAWAN",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Indomie Goreng Rendang 91 gr",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE RENDANG",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE GR RENDANG 9",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE GORENG R",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE GORENG RENDA",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDME GORENG RENDANG 91GR",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE GORENG 91G",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE GRG RENDANG",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "INDOMIE GORENG REN",
+   "kategori": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Nu Green Tea",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "NU TEA",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "NU GREEN",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Nescafe Classic",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "NESCAFE CLASSI",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "NSCFE CLASSIC",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "5579169662232 NESCAFE CLASSI",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Pepsi",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Mizone Lychee",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Marjan Sirup Melon",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "MARJAN SRP MELON",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "MARJAN SIRUP",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "MARJAN SRP MEL",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "MARJAN MELON",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "MARJAN SIRUP M",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "2 MARJANSIRUP MELON",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "4 Nutrisari Jeruk Peras",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "NUTRISARI JRK PERAS",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "NUTRISARI JERUK",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "NUTRISARI JERUKPERAS",
+   "kategori": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Kemeja Batik Pria",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "KEMEJA PRIA",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "KEMEJA BATIK",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "KEMEJA BATIK P",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "KEMEJA BATIK PRI",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "Celana Training",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "CLN TRAINING",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "CELANA TRNNG",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "CELANA TRAININ",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "CELANATRAINING",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "3035210750249 Celana Training",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "Kaos Kaki Pria",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "KS KAKI PRIA",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "KAOS KAKI",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "KAOSKAKI PRIA",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "12031648 KAOS KAKI",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "Sarung BHS",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "SARUNGBHS",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "4 Sepatu Adidas Superstar",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "SEPATU ADIDAS",
+   "kategori": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "Pulpen Pilot",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "PLPN PILOT",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "PULPENPILOT",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "Pensil Warna Faber-Castell",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "PNSL WARNA FABER-CASTELL",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "PENSIL WARNA FABER-C",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "PENSIL WARNA FABER",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "2 PNSL WARNA FABER",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "PENSIL WARNA",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "PENSIL WARNA FABER-CASTE",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "PENSIL WARNA FAB",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "Isi Staples",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "ISI STPLS",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "73114973 ISI STPLS",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "Paper Clip Joyko",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "PAPERCLIPJOYKO",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "PAPER CLIP JOY",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "PAPER JOYKO",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "PAPER CLIP",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "Map Plastik",
+   "kategori": "Pendidikan & ATK",
+   "categoryId": 9
+  },
+  {
+   "raw": "Formula Sikat Gigi",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "FORMULA SIKAT GG",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "FORMULA SIKAT GGI",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "FORMULA GIGI",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "FRMLA SIKAT GIGI",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "FORMULA SIKAT",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "FORMULASIKAT GIGI",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "Dove Body Wash",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "DOVE WASH",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "DOVE BODY",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "DOVEBODY WASH",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "Head & Shoulders Shampoo",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "HEAD & SHLDRS SHMPO",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "HEAD & SHOULDERSSHAMPOO",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "HEAD & SHOULDERS",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "HEAD & SHAMPOO",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "HEAD & SHOULDERS S",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "HEAD & SHOULDERS SHA",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "HEAD & SHOULDERS SHMP",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "Rejoice Shampoo",
+   "kategori": "Perawatan Diri",
+   "categoryId": 4
+  },
+  {
+   "raw": "Gudang Garam Surya 12",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "GUDANG GARAM SUR",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "GUDANG SURYA 12",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "GUDANG GARAM 12",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "Gudang Garam Filter International",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "GUDANG GARAM F",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "GUDANG GARAM FILTE",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "GUDANG GARAM FILTER",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "GUDANG GARAM FIL",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "GUDANG GARAM FILTER INTRNTNL",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "GUDANG GARAM FILTERINTERNATIONAL",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "GUDANG GARAM INTERNATIONAL",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "LA Lights",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "LALIGHTS",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "Camel Filters",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "CAMEL FLTRS",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "CAMELFILTERS",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "Esse Change",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "ESSECHANGE",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "94941210 Esse Change",
+   "kategori": "Rokok & Tembakau",
+   "categoryId": 9
+  },
+  {
+   "raw": "Sunlight Sabun Cuci Piring",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "SUNLIGHT SABUN",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "SUNLIGHTSABUNCUCIPIRING",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "SUNLIGHT SABUN C",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "SUNLIGHT SB CCI PIRING",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "SUNLIGHT SBN CUCI PI",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "SUNLIGHT SBN CCI PIRING",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "SNLGHT SABUN CUCI PIRING",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "Hit Aerosol",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "HITAEROSOL",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "HIT ARSL",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "Fumakilla Obat Nyamuk Bakar",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "FUMAKILLA OBT NY",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "FUMAKILLA OBT",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "FUMAKILLA OBAT",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "FUMAKILLA OBT NYAMUK BAKAR",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "FUMAKILLA OBAT NYAMUK",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "FUMAKILLA NYAMUK BAKAR",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "FUMAKILLA OBAT NYAMUK BKR",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "Kain Lap Microfiber",
+   "kategori": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "PLN Mobile Token",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "PLN TOKEN",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "PLN MOBILE",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "PLN MOBILE TOK",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "Biznet Home Internet",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "2 BIZNET HOME IN",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "BIZNET HOME INTERN",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "BIZNET HOME INTE",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "BIZNET HOME",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "BIZNET INTERNET",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "BIZNET HOME INTRNT",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "Tagihan Telepon Telkom",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "TGH TELEPON TELKOM",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "TAGIHAN TELEPON",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "TAGIHANTELEPONTELKOM",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "TAGIHAN TELEPON TELK",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "TGH TELEPON TELK",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "TGHN TLPN TELKOM",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "TAGIHAN TELKOM",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "612388480877 TAGIHANTELEPONTELKOM",
+   "kategori": "Tagihan & Utilitas",
+   "categoryId": 9
+  },
+  {
+   "raw": "Pertamax Turbo",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "PERTAMAXTURBO",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "PRTMX TURBO",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "Dexlite",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "DXLTE",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "Pertamina Dex",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "PRTMNA DEX",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "30586874 PRTMNA DEX",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "Shell V-Power Nitro+",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "SHELL V-POWER NITR",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "SHELL NITRO+",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "SHELL V-POWER",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "SHELL V-POWER NI",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "SHELLV-POWER NITRO+",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "Parkir Motor",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "PARKIR MTR",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "PRKR MOTOR",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "1 PRK MTR",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "PRK MOTOR",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  },
+  {
+   "raw": "PRKR MTR",
+   "kategori": "Transportasi",
+   "categoryId": 6
+  }
+ ]
 }

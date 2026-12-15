@@ -1,0 +1,920 @@
+{
+ "_comment": "Set uji CORD asli (real_struk_indonesia.csv) dikurangi baris yang teksnya juga ada di real_struk_train.csv. Dibangkitkan ML/make_fixtures.py. `categoryId` adalah id kategori aplikasi hasil pemetaan LABEL_TO_CATEGORY_ID. `expected_*` dihitung dengan jalur orkestrator kiriman (normalisasi -> katalog -> model -> fallback, katalog DIPAKAI); uji Dart menghitung ulang dan menuntut selisih <= 1e-6. `expected_macro_f1_9` memakai definisi sklearn default: macro atas gabungan label gold+prediksi (di set ini union = 9 kategori aplikasi). `artifact_sha256` dicatat untuk provenance; uji Dart tidak menghashtnya karena tidak boleh menambah dependensi — `expected_accuracy` yang menjadi penjaga fixture basi. Angka artefak TANPA katalog: akurasi 0,8022, macro-F1-9 0,3931, cakupan 0,7363, akurasi diterima 0,9179.",
+ "artifact_sha256": "e8c0b27a230dbba54eb84b333aca9a1e9087c7c13a8ad1ce7ea557db83186729",
+ "expected_accuracy": 0.7967032967032966,
+ "expected_review_coverage": 0.7362637362637363,
+ "expected_accepted_accuracy": 0.9104477611940298,
+ "expected_macro_f1_9": 0.3836953694614345,
+ "cases": [
+  {
+   "raw": "(TA) BIHUN GORENG SEAFOOD",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "(TA) KWETIAW SEAFOOD SIRAM",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "(TA) NASI GORENG",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "(TA) NASI GRG TERI MEDAN",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "1001-Choco Bun",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "3002-Kyoto Choco Mochi",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "5001-Corn Flakes Cookies",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "5003-Chokoreto Cookies",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "6002-Plastic Bag Medium",
+   "label": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "A.MINERAL GELAS",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "ALMOND CREAM CHEESE",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "AMBUSH CHS BUR",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "AMBUSH DBL CHS",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "APPLE CINNAMON PASTRY",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "AREM - AREM",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "AVOCADO COFFEE",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "AYM GR JUN NJAN",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Ash Chick Sambal Matah",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Ayam Pop",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "BAKSO BNGKS",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "BANABERRY FRESH CREAM CAK",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "BANANA DONUT",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "BASO KUAH",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "BIHUN GORENG JJ",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "BLACK PAPPER MEATBALL PAS",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "BLACKCURRANT",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "BLUS WANITA",
+   "label": "Pakaian & Fashion",
+   "categoryId": 8
+  },
+  {
+   "raw": "BUBUR GO",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Bakery Aneka Sisir Banana,Pizza,yoko,Mar mer,Daging,abon,keju,cokelat,dll",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Bola Ubi Mini Original (14 Pcs )",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Bubur Polos + Telur",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Bumbu Kaldu Ayam 1",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "CAKWE",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "CB/P BLACK PEPP BEEF",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "CHEESE JOHN",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "CHIKEN KATSU FF",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "CHOCO CUS ARD PASTRY",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "CHOCO PUFF",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "CIRENG PANDAWA",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "COLD OCHA",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "COOKIES AND CREAM",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "CREAMCHEESE BREAD",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "CREAMY BEEF CLS FTC",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "CUSTARD BRIOCHE",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Cafe Latte",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Cappucino (Hot/Iced)",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Caramel Small",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Chamomile",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Cheese Croquette",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Cheezemania",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Chicken Baked Rice",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Chicken Cesar Salad",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Chicken HCC. 1Pcs",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Chicken Maryland",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Chili Pepper Croquette",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Choco Melt",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Chocolate Log Cake",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Combo 1",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Combo 2",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Cuka Apel Tetes",
+   "label": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "DINE FOR 2",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "DONAT GULA",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "EARL GREY MILK TEA",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "EBI TEMPURA",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "ES JERUK",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "ES TEH TAWAR",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Es Batu",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "FRANKFRUT SAUSAGE ROLL",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Fish n Chips",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Fu Yung Hai",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "GORENGAN",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "GRILLED CALAMARI",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "GULAI OTAK",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "GURAME FILLET M",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "HOT TUNA",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Hot Chocolate Marshmallo",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "ICE BLACKCOFFE",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "ICED GT",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "ICED TEA",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "IVINERAL WATER (bundling) 5k",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Iced Tea",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Ikan Bawal Besa",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "JASMINE MT ( L )",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Jamur Goreng",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "KACANG MERAH",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "KITSUNE UDON (KIDS)",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Kailan 2 Rasa",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Kepiting 7-8.4ons - Chilly 0.7 1",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Kerupuk Kuah",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Kopi Susu Kampung.",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "LEMPER",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "LIPTON PITCHER",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Lemon Tea (L).",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Lychee/Peach/Lemon/Mango",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "MAKOLI",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "MIKA SEDANG",
+   "label": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "Mantau - 2 pcs",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Mantau - 3 pcs",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Mike & Berry",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Mike & Ike Original",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Mozarella Hot Dog",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Mushroom Soup",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "NASI GOR SFD TLR",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "NEW ORIENTAL CHK RICE",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Naga Lychee Juice",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Nasi Cap Cay Porsi B esar",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Nasi Tambah",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "PHO BO TAI",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "PHO TAI CHIN(R)",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "PILLOW DURIA",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "PKT AYAM",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "PLASTIC BAG RED CENTRAL SI",
+   "label": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "PLASTIK 25",
+   "label": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "PLASTIK KECIL",
+   "label": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "POCAI 3",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "POTATO PEPPER BAGEL",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "PUYUH GO",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Pecel Komplit + Nasi",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Plastik Amook",
+   "label": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "Plastik Putih Take Away",
+   "label": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "Popcorn Salt (S)",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Propolis Cair",
+   "label": "Kesehatan",
+   "categoryId": 5
+  },
+  {
+   "raw": "Ptgs Eggtart",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "REAL HONEY PANCAKE BREAD",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "REDBEAN BREAD",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "RICE CASE 7L W/CUP",
+   "label": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "ROYAL CHEESE TART",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "RedVelvet Cheese Slc",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Roti Keju Manis.",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "S-Bubble Milk Tea",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "S-Caramel Milk Tea",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "S-Hazelnut KOI Cafe",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "SALMON PESTO",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "SAMGYOPSAL",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "SAPO TH SEAFOOD",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "SATE ATI GO",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "SC/P SUPER SUPREME",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "SHOPPING BAG",
+   "label": "Rumah Tangga",
+   "categoryId": 3
+  },
+  {
+   "raw": "SINGLE SCOOP",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "SKEWERED SHUMAI",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "SKEWERED TOFU ROLL",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "SOTO KUDUS",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "SPRITE",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "STIX ECLAIRS",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "SUL LUNG TANG",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Samabal SP",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Sambal Gabus Asin Cb",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Snack Lestari All",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Snowman Cake Chocolate",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Strawberry Log Cake",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Superice Cauburry",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Sweet Tea",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "TAHU GORENG",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "TEA",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "TEH KOTAK",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "THAI ICED GREEN TEA",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "TLJ CROQUETTE",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "TRAD KY TOAST CARTE",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "TWIST DONUT",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "TWIST STRAWBERRY DONUT",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Tahu Isi",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Tea",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Teh Es",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Teh Manis",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Teh Tawar",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "Telur Dadar",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Topping Milo Sparkle (untuk 1 Po rsi)",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "UDANG RE",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Udang Telur Asin - Regular",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "XXI Java Tea (M)",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "XXL Crispy Chicken",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "Y.BASO PROM",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "[LG] BLACK SAKURA",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "[MD] SOFT MORNING ROLL",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "[MD] SOFT STEAMED CHEESEC",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "[MD] SOFT STEAMED CHOCOCA",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "[REG] BLACK SAKURA",
+   "label": "Minuman",
+   "categoryId": 2
+  },
+  {
+   "raw": "cashew nuts chkn",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "garlic pepper beef",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "phad thai",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "red curry beef",
+   "label": "Makanan",
+   "categoryId": 1
+  },
+  {
+   "raw": "steamed rice",
+   "label": "Makanan",
+   "categoryId": 1
+  }
+ ]
+}

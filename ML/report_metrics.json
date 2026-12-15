@@ -1,0 +1,3830 @@
+{
+ "_comment": "Dihasilkan ML/report_metrics.py. Model evaluasi dilatih pada train + katalog + CORD validation; data uji tidak pernah dilihat.",
+ "protocol": {
+  "train_rows": 4473,
+  "val_rows": 755,
+  "test_rows": 781,
+  "catalog_rows": 1190,
+  "real_train_rows": 195,
+  "real_test_rows": 182,
+  "noise_copies": 6,
+  "real_noise_copies": 10,
+  "params": {
+   "ngram": "(2, 5)",
+   "alpha": "0.01",
+   "fit_prior": "False"
+  }
+ },
+ "scenarios": {
+  "test_clean": {
+   "fifteen": {
+    "n": 781,
+    "accuracy": 0.7234314980793854,
+    "precision_macro": 0.6810555402731374,
+    "recall_macro": 0.7041593783566304,
+    "f1_macro": 0.6832921700429083,
+    "precision_weighted": 0.7370110330142923,
+    "recall_weighted": 0.7234314980793854,
+    "f1_weighted": 0.7222693616083854
+   },
+   "nine": {
+    "n": 781,
+    "accuracy": 0.7733674775928298,
+    "precision_macro": 0.7063607010971421,
+    "recall_macro": 0.7038643869603622,
+    "f1_macro": 0.699307769095585,
+    "precision_weighted": 0.7753554570022716,
+    "recall_weighted": 0.7733674775928298,
+    "f1_weighted": 0.7697908996908054
+   },
+   "per_class_15": [
+    {
+     "label": "Bayi & Anak",
+     "precision": 0.47058823529411764,
+     "recall": 0.7741935483870968,
+     "f1": 0.5853658536585366,
+     "support": 31,
+     "miss_rate": 0.22580645161290325
+    },
+    {
+     "label": "Elektronik",
+     "precision": 0.8133333333333334,
+     "recall": 0.8133333333333334,
+     "f1": 0.8133333333333334,
+     "support": 75,
+     "miss_rate": 0.18666666666666665
+    },
+    {
+     "label": "Hewan Peliharaan",
+     "precision": 0.775,
+     "recall": 0.7380952380952381,
+     "f1": 0.7560975609756098,
+     "support": 42,
+     "miss_rate": 0.26190476190476186
+    },
+    {
+     "label": "Hiburan & Hobi",
+     "precision": 0.7941176470588235,
+     "recall": 0.574468085106383,
+     "f1": 0.6666666666666666,
+     "support": 47,
+     "miss_rate": 0.42553191489361697
+    },
+    {
+     "label": "Kesehatan",
+     "precision": 0.3,
+     "recall": 0.42857142857142855,
+     "f1": 0.35294117647058826,
+     "support": 28,
+     "miss_rate": 0.5714285714285714
+    },
+    {
+     "label": "Lainnya",
+     "precision": 0.5777777777777777,
+     "recall": 0.7428571428571429,
+     "f1": 0.65,
+     "support": 35,
+     "miss_rate": 0.2571428571428571
+    },
+    {
+     "label": "Makanan",
+     "precision": 0.91875,
+     "recall": 0.8596491228070176,
+     "f1": 0.8882175226586103,
+     "support": 171,
+     "miss_rate": 0.14035087719298245
+    },
+    {
+     "label": "Minuman",
+     "precision": 0.47619047619047616,
+     "recall": 0.5,
+     "f1": 0.4878048780487805,
+     "support": 40,
+     "miss_rate": 0.5
+    },
+    {
+     "label": "Pakaian & Fashion",
+     "precision": 0.8181818181818182,
+     "recall": 0.8571428571428571,
+     "f1": 0.8372093023255814,
+     "support": 42,
+     "miss_rate": 0.1428571428571429
+    },
+    {
+     "label": "Pendidikan & ATK",
+     "precision": 0.5675675675675675,
+     "recall": 0.525,
+     "f1": 0.5454545454545454,
+     "support": 40,
+     "miss_rate": 0.475
+    },
+    {
+     "label": "Perawatan Diri",
+     "precision": 0.803921568627451,
+     "recall": 0.803921568627451,
+     "f1": 0.803921568627451,
+     "support": 51,
+     "miss_rate": 0.196078431372549
+    },
+    {
+     "label": "Rokok & Tembakau",
+     "precision": 0.7727272727272727,
+     "recall": 0.7727272727272727,
+     "f1": 0.7727272727272727,
+     "support": 22,
+     "miss_rate": 0.2272727272727273
+    },
+    {
+     "label": "Rumah Tangga",
+     "precision": 0.5897435897435898,
+     "recall": 0.32857142857142857,
+     "f1": 0.42201834862385323,
+     "support": 70,
+     "miss_rate": 0.6714285714285715
+    },
+    {
+     "label": "Tagihan & Utilitas",
+     "precision": 0.6904761904761905,
+     "recall": 0.9666666666666667,
+     "f1": 0.8055555555555556,
+     "support": 30,
+     "miss_rate": 0.033333333333333326
+    },
+    {
+     "label": "Transportasi",
+     "precision": 0.847457627118644,
+     "recall": 0.8771929824561403,
+     "f1": 0.8620689655172413,
+     "support": 57,
+     "miss_rate": 0.1228070175438597
+    }
+   ],
+   "per_class_9": [
+    {
+     "label": "Elektronik",
+     "precision": 0.8133333333333334,
+     "recall": 0.8133333333333334,
+     "f1": 0.8133333333333334,
+     "support": 75,
+     "miss_rate": 0.18666666666666665
+    },
+    {
+     "label": "Kesehatan",
+     "precision": 0.3,
+     "recall": 0.42857142857142855,
+     "f1": 0.35294117647058826,
+     "support": 28,
+     "miss_rate": 0.5714285714285714
+    },
+    {
+     "label": "Lainnya",
+     "precision": 0.7896678966789668,
+     "recall": 0.8663967611336032,
+     "f1": 0.8262548262548263,
+     "support": 247,
+     "miss_rate": 0.1336032388663968
+    },
+    {
+     "label": "Makanan",
+     "precision": 0.91875,
+     "recall": 0.8596491228070176,
+     "f1": 0.8882175226586103,
+     "support": 171,
+     "miss_rate": 0.14035087719298245
+    },
+    {
+     "label": "Minuman",
+     "precision": 0.47619047619047616,
+     "recall": 0.5,
+     "f1": 0.4878048780487805,
+     "support": 40,
+     "miss_rate": 0.5
+    },
+    {
+     "label": "Pakaian",
+     "precision": 0.8181818181818182,
+     "recall": 0.8571428571428571,
+     "f1": 0.8372093023255814,
+     "support": 42,
+     "miss_rate": 0.1428571428571429
+    },
+    {
+     "label": "Perawatan Diri",
+     "precision": 0.803921568627451,
+     "recall": 0.803921568627451,
+     "f1": 0.803921568627451,
+     "support": 51,
+     "miss_rate": 0.196078431372549
+    },
+    {
+     "label": "Rumah Tangga",
+     "precision": 0.5897435897435898,
+     "recall": 0.32857142857142857,
+     "f1": 0.42201834862385323,
+     "support": 70,
+     "miss_rate": 0.6714285714285715
+    },
+    {
+     "label": "Transportasi",
+     "precision": 0.847457627118644,
+     "recall": 0.8771929824561403,
+     "f1": 0.8620689655172413,
+     "support": 57,
+     "miss_rate": 0.1228070175438597
+    }
+   ],
+   "matrix_15": {
+    "labels": [
+     "Bayi & Anak",
+     "Elektronik",
+     "Hewan Peliharaan",
+     "Hiburan & Hobi",
+     "Kesehatan",
+     "Lainnya",
+     "Makanan",
+     "Minuman",
+     "Pakaian & Fashion",
+     "Pendidikan & ATK",
+     "Perawatan Diri",
+     "Rokok & Tembakau",
+     "Rumah Tangga",
+     "Tagihan & Utilitas",
+     "Transportasi"
+    ],
+    "raw": [
+     [
+      24,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      3,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      61,
+      0,
+      0,
+      4,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      1,
+      1,
+      4,
+      1
+     ],
+     [
+      0,
+      0,
+      31,
+      0,
+      9,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     [
+      5,
+      0,
+      0,
+      27,
+      0,
+      6,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      7,
+      1
+     ],
+     [
+      2,
+      1,
+      0,
+      0,
+      12,
+      3,
+      5,
+      2,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      3,
+      0,
+      26,
+      1,
+      0,
+      0,
+      4,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      4,
+      0,
+      5,
+      0,
+      147,
+      8,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      5
+     ],
+     [
+      0,
+      2,
+      0,
+      0,
+      4,
+      0,
+      1,
+      20,
+      0,
+      4,
+      2,
+      1,
+      5,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      36,
+      1,
+      2,
+      0,
+      2,
+      0,
+      0
+     ],
+     [
+      1,
+      1,
+      1,
+      3,
+      1,
+      5,
+      0,
+      3,
+      0,
+      21,
+      0,
+      0,
+      4,
+      0,
+      0
+     ],
+     [
+      10,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      41,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      1,
+      17,
+      1,
+      1,
+      0
+     ],
+     [
+      9,
+      10,
+      4,
+      0,
+      5,
+      4,
+      0,
+      5,
+      4,
+      4,
+      2,
+      0,
+      23,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      29,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      2,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      0,
+      50
+     ]
+    ],
+    "normalised": [
+     [
+      0.7742,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0968,
+      0.0,
+      0.0968,
+      0.0,
+      0.0323,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.8133,
+      0.0,
+      0.0,
+      0.0533,
+      0.0,
+      0.0,
+      0.04,
+      0.0,
+      0.0,
+      0.0,
+      0.0133,
+      0.0133,
+      0.0533,
+      0.0133
+     ],
+     [
+      0.0,
+      0.0,
+      0.7381,
+      0.0,
+      0.2143,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0238,
+      0.0,
+      0.0238,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.1064,
+      0.0,
+      0.0,
+      0.5745,
+      0.0,
+      0.1277,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0213,
+      0.1489,
+      0.0213
+     ],
+     [
+      0.0714,
+      0.0357,
+      0.0,
+      0.0,
+      0.4286,
+      0.1071,
+      0.1786,
+      0.0714,
+      0.0,
+      0.0357,
+      0.0357,
+      0.0,
+      0.0,
+      0.0,
+      0.0357
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0857,
+      0.0,
+      0.7429,
+      0.0286,
+      0.0,
+      0.0,
+      0.1143,
+      0.0,
+      0.0,
+      0.0286,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0234,
+      0.0,
+      0.0292,
+      0.0,
+      0.8596,
+      0.0468,
+      0.0,
+      0.0,
+      0.0,
+      0.0058,
+      0.0058,
+      0.0,
+      0.0292
+     ],
+     [
+      0.0,
+      0.05,
+      0.0,
+      0.0,
+      0.1,
+      0.0,
+      0.025,
+      0.5,
+      0.0,
+      0.1,
+      0.05,
+      0.025,
+      0.125,
+      0.025,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0238,
+      0.0,
+      0.8571,
+      0.0238,
+      0.0476,
+      0.0,
+      0.0476,
+      0.0,
+      0.0
+     ],
+     [
+      0.025,
+      0.025,
+      0.025,
+      0.075,
+      0.025,
+      0.125,
+      0.0,
+      0.075,
+      0.0,
+      0.525,
+      0.0,
+      0.0,
+      0.1,
+      0.0,
+      0.0
+     ],
+     [
+      0.1961,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.8039,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0455,
+      0.0,
+      0.0455,
+      0.0455,
+      0.7727,
+      0.0455,
+      0.0455,
+      0.0
+     ],
+     [
+      0.1286,
+      0.1429,
+      0.0571,
+      0.0,
+      0.0714,
+      0.0571,
+      0.0,
+      0.0714,
+      0.0571,
+      0.0571,
+      0.0286,
+      0.0,
+      0.3286,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.9667,
+      0.0333
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0175,
+      0.0,
+      0.0175,
+      0.0351,
+      0.0,
+      0.0175,
+      0.0,
+      0.0175,
+      0.0175,
+      0.0,
+      0.0,
+      0.8772
+     ]
+    ]
+   },
+   "matrix_9": {
+    "labels": [
+     "Elektronik",
+     "Kesehatan",
+     "Lainnya",
+     "Makanan",
+     "Minuman",
+     "Pakaian",
+     "Perawatan Diri",
+     "Rumah Tangga",
+     "Transportasi"
+    ],
+    "raw": [
+     [
+      61,
+      4,
+      5,
+      0,
+      3,
+      0,
+      0,
+      1,
+      1
+     ],
+     [
+      1,
+      12,
+      6,
+      5,
+      2,
+      0,
+      1,
+      0,
+      1
+     ],
+     [
+      1,
+      10,
+      214,
+      4,
+      4,
+      3,
+      2,
+      7,
+      2
+     ],
+     [
+      0,
+      5,
+      5,
+      147,
+      8,
+      0,
+      0,
+      1,
+      5
+     ],
+     [
+      2,
+      4,
+      6,
+      1,
+      20,
+      0,
+      2,
+      5,
+      0
+     ],
+     [
+      0,
+      0,
+      1,
+      1,
+      0,
+      36,
+      2,
+      2,
+      0
+     ],
+     [
+      0,
+      0,
+      10,
+      0,
+      0,
+      0,
+      41,
+      0,
+      0
+     ],
+     [
+      10,
+      5,
+      21,
+      0,
+      5,
+      4,
+      2,
+      23,
+      0
+     ],
+     [
+      0,
+      0,
+      3,
+      2,
+      0,
+      1,
+      1,
+      0,
+      50
+     ]
+    ],
+    "normalised": [
+     [
+      0.8133,
+      0.0533,
+      0.0667,
+      0.0,
+      0.04,
+      0.0,
+      0.0,
+      0.0133,
+      0.0133
+     ],
+     [
+      0.0357,
+      0.4286,
+      0.2143,
+      0.1786,
+      0.0714,
+      0.0,
+      0.0357,
+      0.0,
+      0.0357
+     ],
+     [
+      0.004,
+      0.0405,
+      0.8664,
+      0.0162,
+      0.0162,
+      0.0121,
+      0.0081,
+      0.0283,
+      0.0081
+     ],
+     [
+      0.0,
+      0.0292,
+      0.0292,
+      0.8596,
+      0.0468,
+      0.0,
+      0.0,
+      0.0058,
+      0.0292
+     ],
+     [
+      0.05,
+      0.1,
+      0.15,
+      0.025,
+      0.5,
+      0.0,
+      0.05,
+      0.125,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0238,
+      0.0238,
+      0.0,
+      0.8571,
+      0.0476,
+      0.0476,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.1961,
+      0.0,
+      0.0,
+      0.0,
+      0.8039,
+      0.0,
+      0.0
+     ],
+     [
+      0.1429,
+      0.0714,
+      0.3,
+      0.0,
+      0.0714,
+      0.0571,
+      0.0286,
+      0.3286,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0526,
+      0.0351,
+      0.0,
+      0.0175,
+      0.0175,
+      0.0,
+      0.8772
+     ]
+    ]
+   },
+   "top_confusions": [
+    {
+     "actual": "Perawatan Diri",
+     "predicted": "Bayi & Anak",
+     "count": 10,
+     "share_of_actual": 0.19607843137254902
+    },
+    {
+     "actual": "Rumah Tangga",
+     "predicted": "Elektronik",
+     "count": 10,
+     "share_of_actual": 0.14285714285714285
+    },
+    {
+     "actual": "Hewan Peliharaan",
+     "predicted": "Kesehatan",
+     "count": 9,
+     "share_of_actual": 0.21428571428571427
+    },
+    {
+     "actual": "Rumah Tangga",
+     "predicted": "Bayi & Anak",
+     "count": 9,
+     "share_of_actual": 0.12857142857142856
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Minuman",
+     "count": 8,
+     "share_of_actual": 0.04678362573099415
+    },
+    {
+     "actual": "Hiburan & Hobi",
+     "predicted": "Tagihan & Utilitas",
+     "count": 7,
+     "share_of_actual": 0.14893617021276595
+    },
+    {
+     "actual": "Hiburan & Hobi",
+     "predicted": "Lainnya",
+     "count": 6,
+     "share_of_actual": 0.1276595744680851
+    },
+    {
+     "actual": "Hiburan & Hobi",
+     "predicted": "Bayi & Anak",
+     "count": 5,
+     "share_of_actual": 0.10638297872340426
+    },
+    {
+     "actual": "Kesehatan",
+     "predicted": "Makanan",
+     "count": 5,
+     "share_of_actual": 0.17857142857142858
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Kesehatan",
+     "count": 5,
+     "share_of_actual": 0.029239766081871343
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Transportasi",
+     "count": 5,
+     "share_of_actual": 0.029239766081871343
+    },
+    {
+     "actual": "Minuman",
+     "predicted": "Rumah Tangga",
+     "count": 5,
+     "share_of_actual": 0.125
+    },
+    {
+     "actual": "Pendidikan & ATK",
+     "predicted": "Lainnya",
+     "count": 5,
+     "share_of_actual": 0.125
+    },
+    {
+     "actual": "Rumah Tangga",
+     "predicted": "Kesehatan",
+     "count": 5,
+     "share_of_actual": 0.07142857142857142
+    },
+    {
+     "actual": "Rumah Tangga",
+     "predicted": "Minuman",
+     "count": 5,
+     "share_of_actual": 0.07142857142857142
+    },
+    {
+     "actual": "Elektronik",
+     "predicted": "Kesehatan",
+     "count": 4,
+     "share_of_actual": 0.05333333333333334
+    },
+    {
+     "actual": "Elektronik",
+     "predicted": "Tagihan & Utilitas",
+     "count": 4,
+     "share_of_actual": 0.05333333333333334
+    },
+    {
+     "actual": "Lainnya",
+     "predicted": "Pendidikan & ATK",
+     "count": 4,
+     "share_of_actual": 0.11428571428571428
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Hewan Peliharaan",
+     "count": 4,
+     "share_of_actual": 0.023391812865497075
+    },
+    {
+     "actual": "Minuman",
+     "predicted": "Kesehatan",
+     "count": 4,
+     "share_of_actual": 0.1
+    }
+   ],
+   "category_ranking": {
+    "most_frequent": [
+     {
+      "label": "Makanan",
+      "support": 171
+     },
+     {
+      "label": "Elektronik",
+      "support": 75
+     },
+     {
+      "label": "Rumah Tangga",
+      "support": 70
+     },
+     {
+      "label": "Transportasi",
+      "support": 57
+     },
+     {
+      "label": "Perawatan Diri",
+      "support": 51
+     }
+    ],
+    "most_errors": [
+     {
+      "label": "Rumah Tangga",
+      "support": 70,
+      "errors": 47.0,
+      "miss_rate": 0.6714285714285715
+     },
+     {
+      "label": "Makanan",
+      "support": 171,
+      "errors": 24.0,
+      "miss_rate": 0.14035087719298245
+     },
+     {
+      "label": "Minuman",
+      "support": 40,
+      "errors": 20.0,
+      "miss_rate": 0.5
+     },
+     {
+      "label": "Hiburan & Hobi",
+      "support": 47,
+      "errors": 20.0,
+      "miss_rate": 0.42553191489361697
+     },
+     {
+      "label": "Pendidikan & ATK",
+      "support": 40,
+      "errors": 19.0,
+      "miss_rate": 0.475
+     }
+    ],
+    "most_targeted": [
+     {
+      "label": "Kesehatan",
+      "false_positives": 28
+     },
+     {
+      "label": "Bayi & Anak",
+      "false_positives": 27
+     },
+     {
+      "label": "Minuman",
+      "false_positives": 22
+     },
+     {
+      "label": "Lainnya",
+      "false_positives": 19
+     },
+     {
+      "label": "Pendidikan & ATK",
+      "false_positives": 16
+     }
+    ]
+   }
+  },
+  "test_noise": {
+   "fifteen": {
+    "n": 781,
+    "accuracy": 0.6722151088348272,
+    "precision_macro": 0.6366874902895884,
+    "recall_macro": 0.656222286775557,
+    "f1_macro": 0.6394296578546811,
+    "precision_weighted": 0.6798685384930642,
+    "recall_weighted": 0.6722151088348272,
+    "f1_weighted": 0.6706765210817406
+   },
+   "nine": {
+    "n": 781,
+    "accuracy": 0.7183098591549296,
+    "precision_macro": 0.647922350364901,
+    "recall_macro": 0.6599885838275931,
+    "f1_macro": 0.6514847438000226,
+    "precision_weighted": 0.7198765081099223,
+    "recall_weighted": 0.7183098591549296,
+    "f1_weighted": 0.7176749295911674
+   },
+   "per_class_15": [
+    {
+     "label": "Bayi & Anak",
+     "precision": 0.4782608695652174,
+     "recall": 0.7096774193548387,
+     "f1": 0.5714285714285714,
+     "support": 31,
+     "miss_rate": 0.29032258064516125
+    },
+    {
+     "label": "Elektronik",
+     "precision": 0.759493670886076,
+     "recall": 0.8,
+     "f1": 0.7792207792207793,
+     "support": 75,
+     "miss_rate": 0.19999999999999996
+    },
+    {
+     "label": "Hewan Peliharaan",
+     "precision": 0.7560975609756098,
+     "recall": 0.7380952380952381,
+     "f1": 0.7469879518072289,
+     "support": 42,
+     "miss_rate": 0.26190476190476186
+    },
+    {
+     "label": "Hiburan & Hobi",
+     "precision": 0.8064516129032258,
+     "recall": 0.5319148936170213,
+     "f1": 0.6410256410256411,
+     "support": 47,
+     "miss_rate": 0.46808510638297873
+    },
+    {
+     "label": "Kesehatan",
+     "precision": 0.3,
+     "recall": 0.42857142857142855,
+     "f1": 0.35294117647058826,
+     "support": 28,
+     "miss_rate": 0.5714285714285714
+    },
+    {
+     "label": "Lainnya",
+     "precision": 0.5581395348837209,
+     "recall": 0.6857142857142857,
+     "f1": 0.6153846153846154,
+     "support": 35,
+     "miss_rate": 0.3142857142857143
+    },
+    {
+     "label": "Makanan",
+     "precision": 0.825,
+     "recall": 0.7719298245614035,
+     "f1": 0.797583081570997,
+     "support": 171,
+     "miss_rate": 0.22807017543859653
+    },
+    {
+     "label": "Minuman",
+     "precision": 0.4,
+     "recall": 0.4,
+     "f1": 0.4,
+     "support": 40,
+     "miss_rate": 0.6
+    },
+    {
+     "label": "Pakaian & Fashion",
+     "precision": 0.6666666666666666,
+     "recall": 0.7619047619047619,
+     "f1": 0.7111111111111111,
+     "support": 42,
+     "miss_rate": 0.23809523809523814
+    },
+    {
+     "label": "Pendidikan & ATK",
+     "precision": 0.5,
+     "recall": 0.375,
+     "f1": 0.42857142857142855,
+     "support": 40,
+     "miss_rate": 0.625
+    },
+    {
+     "label": "Perawatan Diri",
+     "precision": 0.84,
+     "recall": 0.8235294117647058,
+     "f1": 0.8316831683168316,
+     "support": 51,
+     "miss_rate": 0.17647058823529416
+    },
+    {
+     "label": "Rokok & Tembakau",
+     "precision": 0.6956521739130435,
+     "recall": 0.7272727272727273,
+     "f1": 0.7111111111111111,
+     "support": 22,
+     "miss_rate": 0.2727272727272727
+    },
+    {
+     "label": "Rumah Tangga",
+     "precision": 0.4074074074074074,
+     "recall": 0.3142857142857143,
+     "f1": 0.3548387096774194,
+     "support": 70,
+     "miss_rate": 0.6857142857142857
+    },
+    {
+     "label": "Tagihan & Utilitas",
+     "precision": 0.7,
+     "recall": 0.9333333333333333,
+     "f1": 0.8,
+     "support": 30,
+     "miss_rate": 0.06666666666666665
+    },
+    {
+     "label": "Transportasi",
+     "precision": 0.8571428571428571,
+     "recall": 0.8421052631578947,
+     "f1": 0.8495575221238938,
+     "support": 57,
+     "miss_rate": 0.1578947368421053
+    }
+   ],
+   "per_class_9": [
+    {
+     "label": "Elektronik",
+     "precision": 0.759493670886076,
+     "recall": 0.8,
+     "f1": 0.7792207792207793,
+     "support": 75,
+     "miss_rate": 0.19999999999999996
+    },
+    {
+     "label": "Kesehatan",
+     "precision": 0.3,
+     "recall": 0.42857142857142855,
+     "f1": 0.35294117647058826,
+     "support": 28,
+     "miss_rate": 0.5714285714285714
+    },
+    {
+     "label": "Lainnya",
+     "precision": 0.7755905511811023,
+     "recall": 0.7975708502024291,
+     "f1": 0.7864271457085829,
+     "support": 247,
+     "miss_rate": 0.20242914979757087
+    },
+    {
+     "label": "Makanan",
+     "precision": 0.825,
+     "recall": 0.7719298245614035,
+     "f1": 0.797583081570997,
+     "support": 171,
+     "miss_rate": 0.22807017543859653
+    },
+    {
+     "label": "Minuman",
+     "precision": 0.4,
+     "recall": 0.4,
+     "f1": 0.4,
+     "support": 40,
+     "miss_rate": 0.6
+    },
+    {
+     "label": "Pakaian",
+     "precision": 0.6666666666666666,
+     "recall": 0.7619047619047619,
+     "f1": 0.7111111111111111,
+     "support": 42,
+     "miss_rate": 0.23809523809523814
+    },
+    {
+     "label": "Perawatan Diri",
+     "precision": 0.84,
+     "recall": 0.8235294117647058,
+     "f1": 0.8316831683168316,
+     "support": 51,
+     "miss_rate": 0.17647058823529416
+    },
+    {
+     "label": "Rumah Tangga",
+     "precision": 0.4074074074074074,
+     "recall": 0.3142857142857143,
+     "f1": 0.3548387096774194,
+     "support": 70,
+     "miss_rate": 0.6857142857142857
+    },
+    {
+     "label": "Transportasi",
+     "precision": 0.8571428571428571,
+     "recall": 0.8421052631578947,
+     "f1": 0.8495575221238938,
+     "support": 57,
+     "miss_rate": 0.1578947368421053
+    }
+   ],
+   "matrix_15": {
+    "labels": [
+     "Bayi & Anak",
+     "Elektronik",
+     "Hewan Peliharaan",
+     "Hiburan & Hobi",
+     "Kesehatan",
+     "Lainnya",
+     "Makanan",
+     "Minuman",
+     "Pakaian & Fashion",
+     "Pendidikan & ATK",
+     "Perawatan Diri",
+     "Rokok & Tembakau",
+     "Rumah Tangga",
+     "Tagihan & Utilitas",
+     "Transportasi"
+    ],
+    "raw": [
+     [
+      22,
+      1,
+      0,
+      0,
+      0,
+      0,
+      4,
+      0,
+      3,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      60,
+      0,
+      0,
+      3,
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      1,
+      3,
+      4,
+      0
+     ],
+     [
+      0,
+      0,
+      31,
+      0,
+      8,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      1
+     ],
+     [
+      4,
+      1,
+      1,
+      25,
+      0,
+      5,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      7,
+      1
+     ],
+     [
+      1,
+      1,
+      0,
+      1,
+      12,
+      3,
+      5,
+      2,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      2,
+      0,
+      24,
+      3,
+      0,
+      0,
+      4,
+      0,
+      0,
+      2,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      3,
+      0,
+      10,
+      0,
+      132,
+      11,
+      5,
+      1,
+      0,
+      1,
+      5,
+      0,
+      3
+     ],
+     [
+      0,
+      3,
+      0,
+      0,
+      4,
+      1,
+      4,
+      16,
+      0,
+      2,
+      1,
+      1,
+      8,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      32,
+      1,
+      1,
+      2,
+      4,
+      0,
+      0
+     ],
+     [
+      3,
+      2,
+      0,
+      2,
+      0,
+      3,
+      4,
+      2,
+      0,
+      15,
+      0,
+      0,
+      8,
+      0,
+      1
+     ],
+     [
+      7,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      42,
+      0,
+      1,
+      0,
+      0
+     ],
+     [
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      2,
+      1,
+      0,
+      1,
+      0,
+      16,
+      0,
+      0,
+      0
+     ],
+     [
+      8,
+      7,
+      5,
+      1,
+      3,
+      6,
+      1,
+      4,
+      6,
+      3,
+      3,
+      0,
+      22,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      28,
+      1
+     ],
+     [
+      0,
+      2,
+      0,
+      0,
+      0,
+      1,
+      2,
+      0,
+      2,
+      0,
+      1,
+      1,
+      0,
+      0,
+      48
+     ]
+    ],
+    "normalised": [
+     [
+      0.7097,
+      0.0323,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.129,
+      0.0,
+      0.0968,
+      0.0,
+      0.0323,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.8,
+      0.0,
+      0.0,
+      0.04,
+      0.0,
+      0.0,
+      0.0533,
+      0.0,
+      0.0,
+      0.0,
+      0.0133,
+      0.04,
+      0.0533,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.7381,
+      0.0,
+      0.1905,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0238,
+      0.0,
+      0.0238,
+      0.0,
+      0.0,
+      0.0238
+     ],
+     [
+      0.0851,
+      0.0213,
+      0.0213,
+      0.5319,
+      0.0,
+      0.1064,
+      0.0426,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0213,
+      0.1489,
+      0.0213
+     ],
+     [
+      0.0357,
+      0.0357,
+      0.0,
+      0.0357,
+      0.4286,
+      0.1071,
+      0.1786,
+      0.0714,
+      0.0,
+      0.0357,
+      0.0357,
+      0.0,
+      0.0,
+      0.0,
+      0.0357
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0571,
+      0.0,
+      0.6857,
+      0.0857,
+      0.0,
+      0.0,
+      0.1143,
+      0.0,
+      0.0,
+      0.0571,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0175,
+      0.0,
+      0.0585,
+      0.0,
+      0.7719,
+      0.0643,
+      0.0292,
+      0.0058,
+      0.0,
+      0.0058,
+      0.0292,
+      0.0,
+      0.0175
+     ],
+     [
+      0.0,
+      0.075,
+      0.0,
+      0.0,
+      0.1,
+      0.025,
+      0.1,
+      0.4,
+      0.0,
+      0.05,
+      0.025,
+      0.025,
+      0.2,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0238,
+      0.0238,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.7619,
+      0.0238,
+      0.0238,
+      0.0476,
+      0.0952,
+      0.0,
+      0.0
+     ],
+     [
+      0.075,
+      0.05,
+      0.0,
+      0.05,
+      0.0,
+      0.075,
+      0.1,
+      0.05,
+      0.0,
+      0.375,
+      0.0,
+      0.0,
+      0.2,
+      0.0,
+      0.025
+     ],
+     [
+      0.1373,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0196,
+      0.0,
+      0.0,
+      0.0,
+      0.8235,
+      0.0,
+      0.0196,
+      0.0,
+      0.0
+     ],
+     [
+      0.0455,
+      0.0455,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0909,
+      0.0455,
+      0.0,
+      0.0455,
+      0.0,
+      0.7273,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.1143,
+      0.1,
+      0.0714,
+      0.0143,
+      0.0429,
+      0.0857,
+      0.0143,
+      0.0571,
+      0.0857,
+      0.0429,
+      0.0429,
+      0.0,
+      0.3143,
+      0.0143,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0333,
+      0.0,
+      0.0,
+      0.0,
+      0.9333,
+      0.0333
+     ],
+     [
+      0.0,
+      0.0351,
+      0.0,
+      0.0,
+      0.0,
+      0.0175,
+      0.0351,
+      0.0,
+      0.0351,
+      0.0,
+      0.0175,
+      0.0175,
+      0.0,
+      0.0,
+      0.8421
+     ]
+    ]
+   },
+   "matrix_9": {
+    "labels": [
+     "Elektronik",
+     "Kesehatan",
+     "Lainnya",
+     "Makanan",
+     "Minuman",
+     "Pakaian",
+     "Perawatan Diri",
+     "Rumah Tangga",
+     "Transportasi"
+    ],
+    "raw": [
+     [
+      60,
+      3,
+      5,
+      0,
+      4,
+      0,
+      0,
+      3,
+      0
+     ],
+     [
+      1,
+      12,
+      6,
+      5,
+      2,
+      0,
+      1,
+      0,
+      1
+     ],
+     [
+      5,
+      8,
+      197,
+      15,
+      3,
+      3,
+      1,
+      11,
+      4
+     ],
+     [
+      0,
+      10,
+      5,
+      132,
+      11,
+      5,
+      0,
+      5,
+      3
+     ],
+     [
+      3,
+      4,
+      4,
+      4,
+      16,
+      0,
+      1,
+      8,
+      0
+     ],
+     [
+      1,
+      0,
+      4,
+      0,
+      0,
+      32,
+      1,
+      4,
+      0
+     ],
+     [
+      0,
+      0,
+      7,
+      1,
+      0,
+      0,
+      42,
+      1,
+      0
+     ],
+     [
+      7,
+      3,
+      24,
+      1,
+      4,
+      6,
+      3,
+      22,
+      0
+     ],
+     [
+      2,
+      0,
+      2,
+      2,
+      0,
+      2,
+      1,
+      0,
+      48
+     ]
+    ],
+    "normalised": [
+     [
+      0.8,
+      0.04,
+      0.0667,
+      0.0,
+      0.0533,
+      0.0,
+      0.0,
+      0.04,
+      0.0
+     ],
+     [
+      0.0357,
+      0.4286,
+      0.2143,
+      0.1786,
+      0.0714,
+      0.0,
+      0.0357,
+      0.0,
+      0.0357
+     ],
+     [
+      0.0202,
+      0.0324,
+      0.7976,
+      0.0607,
+      0.0121,
+      0.0121,
+      0.004,
+      0.0445,
+      0.0162
+     ],
+     [
+      0.0,
+      0.0585,
+      0.0292,
+      0.7719,
+      0.0643,
+      0.0292,
+      0.0,
+      0.0292,
+      0.0175
+     ],
+     [
+      0.075,
+      0.1,
+      0.1,
+      0.1,
+      0.4,
+      0.0,
+      0.025,
+      0.2,
+      0.0
+     ],
+     [
+      0.0238,
+      0.0,
+      0.0952,
+      0.0,
+      0.0,
+      0.7619,
+      0.0238,
+      0.0952,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.1373,
+      0.0196,
+      0.0,
+      0.0,
+      0.8235,
+      0.0196,
+      0.0
+     ],
+     [
+      0.1,
+      0.0429,
+      0.3429,
+      0.0143,
+      0.0571,
+      0.0857,
+      0.0429,
+      0.3143,
+      0.0
+     ],
+     [
+      0.0351,
+      0.0,
+      0.0351,
+      0.0351,
+      0.0,
+      0.0351,
+      0.0175,
+      0.0,
+      0.8421
+     ]
+    ]
+   },
+   "top_confusions": [
+    {
+     "actual": "Makanan",
+     "predicted": "Minuman",
+     "count": 11,
+     "share_of_actual": 0.06432748538011696
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Kesehatan",
+     "count": 10,
+     "share_of_actual": 0.05847953216374269
+    },
+    {
+     "actual": "Hewan Peliharaan",
+     "predicted": "Kesehatan",
+     "count": 8,
+     "share_of_actual": 0.19047619047619047
+    },
+    {
+     "actual": "Minuman",
+     "predicted": "Rumah Tangga",
+     "count": 8,
+     "share_of_actual": 0.2
+    },
+    {
+     "actual": "Pendidikan & ATK",
+     "predicted": "Rumah Tangga",
+     "count": 8,
+     "share_of_actual": 0.2
+    },
+    {
+     "actual": "Rumah Tangga",
+     "predicted": "Bayi & Anak",
+     "count": 8,
+     "share_of_actual": 0.11428571428571428
+    },
+    {
+     "actual": "Hiburan & Hobi",
+     "predicted": "Tagihan & Utilitas",
+     "count": 7,
+     "share_of_actual": 0.14893617021276595
+    },
+    {
+     "actual": "Perawatan Diri",
+     "predicted": "Bayi & Anak",
+     "count": 7,
+     "share_of_actual": 0.13725490196078433
+    },
+    {
+     "actual": "Rumah Tangga",
+     "predicted": "Elektronik",
+     "count": 7,
+     "share_of_actual": 0.1
+    },
+    {
+     "actual": "Rumah Tangga",
+     "predicted": "Lainnya",
+     "count": 6,
+     "share_of_actual": 0.08571428571428572
+    },
+    {
+     "actual": "Rumah Tangga",
+     "predicted": "Pakaian & Fashion",
+     "count": 6,
+     "share_of_actual": 0.08571428571428572
+    },
+    {
+     "actual": "Hiburan & Hobi",
+     "predicted": "Lainnya",
+     "count": 5,
+     "share_of_actual": 0.10638297872340426
+    },
+    {
+     "actual": "Kesehatan",
+     "predicted": "Makanan",
+     "count": 5,
+     "share_of_actual": 0.17857142857142858
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Pakaian & Fashion",
+     "count": 5,
+     "share_of_actual": 0.029239766081871343
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Rumah Tangga",
+     "count": 5,
+     "share_of_actual": 0.029239766081871343
+    },
+    {
+     "actual": "Rumah Tangga",
+     "predicted": "Hewan Peliharaan",
+     "count": 5,
+     "share_of_actual": 0.07142857142857142
+    },
+    {
+     "actual": "Bayi & Anak",
+     "predicted": "Makanan",
+     "count": 4,
+     "share_of_actual": 0.12903225806451613
+    },
+    {
+     "actual": "Elektronik",
+     "predicted": "Minuman",
+     "count": 4,
+     "share_of_actual": 0.05333333333333334
+    },
+    {
+     "actual": "Elektronik",
+     "predicted": "Tagihan & Utilitas",
+     "count": 4,
+     "share_of_actual": 0.05333333333333334
+    },
+    {
+     "actual": "Hiburan & Hobi",
+     "predicted": "Bayi & Anak",
+     "count": 4,
+     "share_of_actual": 0.0851063829787234
+    }
+   ],
+   "category_ranking": {
+    "most_frequent": [
+     {
+      "label": "Makanan",
+      "support": 171
+     },
+     {
+      "label": "Elektronik",
+      "support": 75
+     },
+     {
+      "label": "Rumah Tangga",
+      "support": 70
+     },
+     {
+      "label": "Transportasi",
+      "support": 57
+     },
+     {
+      "label": "Perawatan Diri",
+      "support": 51
+     }
+    ],
+    "most_errors": [
+     {
+      "label": "Rumah Tangga",
+      "support": 70,
+      "errors": 48.0,
+      "miss_rate": 0.6857142857142857
+     },
+     {
+      "label": "Makanan",
+      "support": 171,
+      "errors": 39.0,
+      "miss_rate": 0.22807017543859653
+     },
+     {
+      "label": "Pendidikan & ATK",
+      "support": 40,
+      "errors": 25.0,
+      "miss_rate": 0.625
+     },
+     {
+      "label": "Minuman",
+      "support": 40,
+      "errors": 24.0,
+      "miss_rate": 0.6
+     },
+     {
+      "label": "Hiburan & Hobi",
+      "support": 47,
+      "errors": 22.0,
+      "miss_rate": 0.46808510638297873
+     }
+    ],
+    "most_targeted": [
+     {
+      "label": "Rumah Tangga",
+      "false_positives": 32
+     },
+     {
+      "label": "Kesehatan",
+      "false_positives": 28
+     },
+     {
+      "label": "Makanan",
+      "false_positives": 28
+     },
+     {
+      "label": "Bayi & Anak",
+      "false_positives": 24
+     },
+     {
+      "label": "Minuman",
+      "false_positives": 24
+     }
+    ]
+   }
+  },
+  "real_cord": {
+   "fifteen": {
+    "n": 182,
+    "accuracy": 0.7142857142857143,
+    "precision_macro": 0.19384187241330098,
+    "recall_macro": 0.23843864468864467,
+    "f1_macro": 0.19925469642715488,
+    "precision_weighted": 0.8634273889375932,
+    "recall_weighted": 0.7142857142857143,
+    "f1_weighted": 0.7760054153104013
+   },
+   "nine": {
+    "n": 182,
+    "accuracy": 0.7142857142857143,
+    "precision_macro": 0.3149930426716141,
+    "recall_macro": 0.3874627976190476,
+    "f1_macro": 0.3237888816941267,
+    "precision_weighted": 0.8634273889375931,
+    "recall_weighted": 0.7142857142857143,
+    "f1_weighted": 0.7760054153104013
+   },
+   "per_class_15": [
+    {
+     "label": "Bayi & Anak",
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "support": 0,
+     "miss_rate": 1.0
+    },
+    {
+     "label": "Elektronik",
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "support": 0,
+     "miss_rate": 1.0
+    },
+    {
+     "label": "Hewan Peliharaan",
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "support": 0,
+     "miss_rate": 1.0
+    },
+    {
+     "label": "Hiburan & Hobi",
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "support": 0,
+     "miss_rate": 1.0
+    },
+    {
+     "label": "Kesehatan",
+     "precision": 0.2857142857142857,
+     "recall": 1.0,
+     "f1": 0.4444444444444444,
+     "support": 2,
+     "miss_rate": 0.0
+    },
+    {
+     "label": "Lainnya",
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "support": 0,
+     "miss_rate": 1.0
+    },
+    {
+     "label": "Makanan",
+     "precision": 0.9387755102040817,
+     "recall": 0.71875,
+     "f1": 0.8141592920353983,
+     "support": 128,
+     "miss_rate": 0.28125
+    },
+    {
+     "label": "Minuman",
+     "precision": 0.75,
+     "recall": 0.7142857142857143,
+     "f1": 0.7317073170731707,
+     "support": 42,
+     "miss_rate": 0.2857142857142857
+    },
+    {
+     "label": "Pakaian & Fashion",
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "support": 1,
+     "miss_rate": 1.0
+    },
+    {
+     "label": "Pendidikan & ATK",
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "support": 0,
+     "miss_rate": 1.0
+    },
+    {
+     "label": "Perawatan Diri",
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "support": 0,
+     "miss_rate": 1.0
+    },
+    {
+     "label": "Rokok & Tembakau",
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "support": 0,
+     "miss_rate": 1.0
+    },
+    {
+     "label": "Rumah Tangga",
+     "precision": 0.5454545454545454,
+     "recall": 0.6666666666666666,
+     "f1": 0.6,
+     "support": 9,
+     "miss_rate": 0.33333333333333337
+    },
+    {
+     "label": "Tagihan & Utilitas",
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "support": 0,
+     "miss_rate": 1.0
+    },
+    {
+     "label": "Transportasi",
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "support": 0,
+     "miss_rate": 1.0
+    }
+   ],
+   "matrix_15": {
+    "labels": [
+     "Bayi & Anak",
+     "Elektronik",
+     "Hewan Peliharaan",
+     "Hiburan & Hobi",
+     "Kesehatan",
+     "Lainnya",
+     "Makanan",
+     "Minuman",
+     "Pakaian & Fashion",
+     "Pendidikan & ATK",
+     "Perawatan Diri",
+     "Rokok & Tembakau",
+     "Rumah Tangga",
+     "Tagihan & Utilitas",
+     "Transportasi"
+    ],
+    "raw": [
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      2,
+      1,
+      2,
+      2,
+      4,
+      0,
+      92,
+      10,
+      5,
+      2,
+      2,
+      2,
+      4,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      1,
+      1,
+      1,
+      5,
+      30,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      6,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "normalised": [
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0156,
+      0.0078,
+      0.0156,
+      0.0156,
+      0.0312,
+      0.0,
+      0.7188,
+      0.0781,
+      0.0391,
+      0.0156,
+      0.0156,
+      0.0156,
+      0.0312,
+      0.0,
+      0.0
+     ],
+     [
+      0.0238,
+      0.0,
+      0.0,
+      0.0238,
+      0.0238,
+      0.0238,
+      0.119,
+      0.7143,
+      0.0,
+      0.0,
+      0.0238,
+      0.0238,
+      0.0238,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.1111,
+      0.0,
+      0.1111,
+      0.0,
+      0.0,
+      0.1111,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.6667,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   "top_confusions": [
+    {
+     "actual": "Makanan",
+     "predicted": "Minuman",
+     "count": 10,
+     "share_of_actual": 0.078125
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Pakaian & Fashion",
+     "count": 5,
+     "share_of_actual": 0.0390625
+    },
+    {
+     "actual": "Minuman",
+     "predicted": "Makanan",
+     "count": 5,
+     "share_of_actual": 0.11904761904761904
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Kesehatan",
+     "count": 4,
+     "share_of_actual": 0.03125
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Rumah Tangga",
+     "count": 4,
+     "share_of_actual": 0.03125
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Bayi & Anak",
+     "count": 2,
+     "share_of_actual": 0.015625
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Hewan Peliharaan",
+     "count": 2,
+     "share_of_actual": 0.015625
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Hiburan & Hobi",
+     "count": 2,
+     "share_of_actual": 0.015625
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Pendidikan & ATK",
+     "count": 2,
+     "share_of_actual": 0.015625
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Perawatan Diri",
+     "count": 2,
+     "share_of_actual": 0.015625
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Rokok & Tembakau",
+     "count": 2,
+     "share_of_actual": 0.015625
+    },
+    {
+     "actual": "Makanan",
+     "predicted": "Elektronik",
+     "count": 1,
+     "share_of_actual": 0.0078125
+    },
+    {
+     "actual": "Minuman",
+     "predicted": "Bayi & Anak",
+     "count": 1,
+     "share_of_actual": 0.023809523809523808
+    },
+    {
+     "actual": "Minuman",
+     "predicted": "Hiburan & Hobi",
+     "count": 1,
+     "share_of_actual": 0.023809523809523808
+    },
+    {
+     "actual": "Minuman",
+     "predicted": "Kesehatan",
+     "count": 1,
+     "share_of_actual": 0.023809523809523808
+    },
+    {
+     "actual": "Minuman",
+     "predicted": "Lainnya",
+     "count": 1,
+     "share_of_actual": 0.023809523809523808
+    },
+    {
+     "actual": "Minuman",
+     "predicted": "Perawatan Diri",
+     "count": 1,
+     "share_of_actual": 0.023809523809523808
+    },
+    {
+     "actual": "Minuman",
+     "predicted": "Rokok & Tembakau",
+     "count": 1,
+     "share_of_actual": 0.023809523809523808
+    },
+    {
+     "actual": "Minuman",
+     "predicted": "Rumah Tangga",
+     "count": 1,
+     "share_of_actual": 0.023809523809523808
+    },
+    {
+     "actual": "Pakaian & Fashion",
+     "predicted": "Perawatan Diri",
+     "count": 1,
+     "share_of_actual": 1.0
+    }
+   ],
+   "classes_present": [
+    "Kesehatan",
+    "Makanan",
+    "Minuman",
+    "Pakaian & Fashion",
+    "Rumah Tangga"
+   ]
+  }
+ },
+ "review": {
+  "test_clean": {
+   "margin": 4.0,
+   "coverage": 0.6734955185659411,
+   "accuracy_accepted": 0.8726235741444867
+  },
+  "test_noise": {
+   "margin": 4.0,
+   "coverage": 0.5787451984635084,
+   "accuracy_accepted": 0.8716814159292036
+  },
+  "real_cord": {
+   "margin": 4.0,
+   "coverage": 0.6978021978021978,
+   "accuracy_accepted": 0.84251968503937
+  }
+ },
+ "weights": {
+  "classes": 15,
+  "vocabulary": 20000,
+  "idf_min": 2.4249,
+  "idf_max": 9.55067,
+  "idf_mean": 8.084,
+  "prior_unique": [
+   -2.70805
+  ],
+  "prior_ln_classes": 2.70805,
+  "feature_log_prob_shape": [
+   15,
+   20000
+  ],
+  "review_margin": 4.0,
+  "preprocessing": "flutter_id_v1",
+  "analyzer": "char_wb",
+  "ngram_range": [
+   2,
+   5
+  ],
+  "sublinear_tf": true
+ },
+ "top_ngrams": {
+  "Bayi & Anak": [
+   {
+    "term": "bayi",
+    "log_prob": -5.5248,
+    "contrast": 7.7052
+   },
+   {
+    "term": " bayi",
+    "log_prob": -5.604,
+    "contrast": 7.6313
+   },
+   {
+    "term": "bayi ",
+    "log_prob": -5.6098,
+    "contrast": 7.6259
+   },
+   {
+    "term": "baby",
+    "log_prob": -5.716,
+    "contrast": 7.2473
+   },
+   {
+    "term": " baby",
+    "log_prob": -5.8048,
+    "contrast": 7.1632
+   },
+   {
+    "term": "baby ",
+    "log_prob": -5.8214,
+    "contrast": 7.1476
+   },
+   {
+    "term": "popok",
+    "log_prob": -6.1944,
+    "contrast": 7.0803
+   },
+   {
+    "term": "opok ",
+    "log_prob": -6.2844,
+    "contrast": 6.9963
+   }
+  ],
+  "Elektronik": [
+   {
+    "term": "rtph",
+    "log_prob": -6.3417,
+    "contrast": 6.8968
+   },
+   {
+    "term": "phon",
+    "log_prob": -6.4747,
+    "contrast": 6.7726
+   },
+   {
+    "term": "phone",
+    "log_prob": -6.5392,
+    "contrast": 6.7124
+   },
+   {
+    "term": "hone ",
+    "log_prob": -6.5619,
+    "contrast": 6.6912
+   },
+   {
+    "term": "artp",
+    "log_prob": -6.723,
+    "contrast": 6.5409
+   },
+   {
+    "term": "hone",
+    "log_prob": -6.4852,
+    "contrast": 6.508
+   },
+   {
+    "term": "tpho",
+    "log_prob": -6.7876,
+    "contrast": 6.4806
+   },
+   {
+    "term": "artph",
+    "log_prob": -6.7922,
+    "contrast": 6.4763
+   }
+  ],
+  "Hewan Peliharaan": [
+   {
+    "term": "kuci",
+    "log_prob": -5.314,
+    "contrast": 7.9058
+   },
+   {
+    "term": "kucin",
+    "log_prob": -5.4211,
+    "contrast": 7.8058
+   },
+   {
+    "term": " kuci",
+    "log_prob": -5.4759,
+    "contrast": 7.7547
+   },
+   {
+    "term": "ucing",
+    "log_prob": -5.514,
+    "contrast": 7.7191
+   },
+   {
+    "term": "cing",
+    "log_prob": -5.4097,
+    "contrast": 7.5184
+   },
+   {
+    "term": "cing ",
+    "log_prob": -5.4328,
+    "contrast": 7.4965
+   },
+   {
+    "term": "makan",
+    "log_prob": -5.7062,
+    "contrast": 7.2105
+   },
+   {
+    "term": "kcng ",
+    "log_prob": -6.0636,
+    "contrast": 7.2062
+   }
+  ],
+  "Hiburan & Hobi": [
+   {
+    "term": "asuk",
+    "log_prob": -6.1577,
+    "contrast": 7.1031
+   },
+   {
+    "term": "masuk",
+    "log_prob": -6.2194,
+    "contrast": 7.0455
+   },
+   {
+    "term": "asuk ",
+    "log_prob": -6.2392,
+    "contrast": 7.027
+   },
+   {
+    "term": " tike",
+    "log_prob": -5.6479,
+    "contrast": 7.0206
+   },
+   {
+    "term": " masu",
+    "log_prob": -6.2583,
+    "contrast": 7.0092
+   },
+   {
+    "term": "iosk",
+    "log_prob": -6.4079,
+    "contrast": 6.8696
+   },
+   {
+    "term": "masu",
+    "log_prob": -6.1945,
+    "contrast": 6.851
+   },
+   {
+    "term": "osko",
+    "log_prob": -6.4658,
+    "contrast": 6.8155
+   }
+  ],
+  "Kesehatan": [
+   {
+    "term": "obat",
+    "log_prob": -5.9642,
+    "contrast": 6.2533
+   },
+   {
+    "term": " obat",
+    "log_prob": -5.9766,
+    "contrast": 6.2448
+   },
+   {
+    "term": "dokt",
+    "log_prob": -6.8591,
+    "contrast": 6.206
+   },
+   {
+    "term": "antis",
+    "log_prob": -7.1265,
+    "contrast": 6.2011
+   },
+   {
+    "term": "ntis",
+    "log_prob": -7.1265,
+    "contrast": 6.2011
+   },
+   {
+    "term": "kter ",
+    "log_prob": -6.9168,
+    "contrast": 6.1937
+   },
+   {
+    "term": "obat ",
+    "log_prob": -6.0865,
+    "contrast": 6.1896
+   },
+   {
+    "term": "leste",
+    "log_prob": -7.1992,
+    "contrast": 6.1332
+   }
+  ],
+  "Lainnya": [
+   {
+    "term": "ongk",
+    "log_prob": -5.72,
+    "contrast": 7.5425
+   },
+   {
+    "term": " ongk",
+    "log_prob": -5.7501,
+    "contrast": 7.5144
+   },
+   {
+    "term": " kiri",
+    "log_prob": -6.0911,
+    "contrast": 7.1962
+   },
+   {
+    "term": "kirim",
+    "log_prob": -6.1356,
+    "contrast": 7.1546
+   },
+   {
+    "term": "irim",
+    "log_prob": -5.9283,
+    "contrast": 7.1451
+   },
+   {
+    "term": "gkos",
+    "log_prob": -6.2926,
+    "contrast": 7.0081
+   },
+   {
+    "term": "kiri",
+    "log_prob": -6.0456,
+    "contrast": 6.967
+   },
+   {
+    "term": "gkos ",
+    "log_prob": -6.3594,
+    "contrast": 6.9457
+   }
+  ],
+  "Makanan": [
+   {
+    "term": " nasi",
+    "log_prob": -7.2067,
+    "contrast": 6.0457
+   },
+   {
+    "term": "ayam ",
+    "log_prob": -6.8748,
+    "contrast": 6.0366
+   },
+   {
+    "term": "roti",
+    "log_prob": -7.2447,
+    "contrast": 6.0103
+   },
+   {
+    "term": " ayam",
+    "log_prob": -6.9163,
+    "contrast": 5.9739
+   },
+   {
+    "term": "roti ",
+    "log_prob": -7.3192,
+    "contrast": 5.9407
+   },
+   {
+    "term": " roti",
+    "log_prob": -7.3308,
+    "contrast": 5.9299
+   },
+   {
+    "term": "sapi ",
+    "log_prob": -7.1338,
+    "contrast": 5.9269
+   },
+   {
+    "term": "sapi",
+    "log_prob": -7.0985,
+    "contrast": 5.9149
+   }
+  ],
+  "Minuman": [
+   {
+    "term": "miner",
+    "log_prob": -6.6072,
+    "contrast": 6.6607
+   },
+   {
+    "term": " mine",
+    "log_prob": -6.6511,
+    "contrast": 6.6198
+   },
+   {
+    "term": "inera",
+    "log_prob": -6.652,
+    "contrast": 6.6189
+   },
+   {
+    "term": "neral",
+    "log_prob": -6.6761,
+    "contrast": 6.5964
+   },
+   {
+    "term": " kopi",
+    "log_prob": -6.4275,
+    "contrast": 6.5445
+   },
+   {
+    "term": "milk ",
+    "log_prob": -6.3278,
+    "contrast": 6.5442
+   },
+   {
+    "term": "mine",
+    "log_prob": -6.5289,
+    "contrast": 6.5381
+   },
+   {
+    "term": "inum",
+    "log_prob": -6.8288,
+    "contrast": 6.4539
+   }
+  ],
+  "Pakaian & Fashion": [
+   {
+    "term": "celan",
+    "log_prob": -6.0848,
+    "contrast": 6.879
+   },
+   {
+    "term": "patu",
+    "log_prob": -6.1268,
+    "contrast": 6.8784
+   },
+   {
+    "term": "elana",
+    "log_prob": -6.1305,
+    "contrast": 6.8583
+   },
+   {
+    "term": "patu ",
+    "log_prob": -6.2104,
+    "contrast": 6.7994
+   },
+   {
+    "term": "epatu",
+    "log_prob": -6.2285,
+    "contrast": 6.7823
+   },
+   {
+    "term": "sepat",
+    "log_prob": -6.2544,
+    "contrast": 6.7578
+   },
+   {
+    "term": " baju",
+    "log_prob": -6.1657,
+    "contrast": 6.7372
+   },
+   {
+    "term": "baju",
+    "log_prob": -6.1467,
+    "contrast": 6.7369
+   }
+  ],
+  "Pendidikan & ATK": [
+   {
+    "term": "buku",
+    "log_prob": -6.0543,
+    "contrast": 6.9016
+   },
+   {
+    "term": " buku",
+    "log_prob": -6.0723,
+    "contrast": 6.8846
+   },
+   {
+    "term": "buku ",
+    "log_prob": -6.2105,
+    "contrast": 6.7679
+   },
+   {
+    "term": "ahas",
+    "log_prob": -6.6451,
+    "contrast": 6.6634
+   },
+   {
+    "term": "hasa ",
+    "log_prob": -6.7262,
+    "contrast": 6.5877
+   },
+   {
+    "term": "bahas",
+    "log_prob": -6.7706,
+    "contrast": 6.5462
+   },
+   {
+    "term": "ahasa",
+    "log_prob": -6.808,
+    "contrast": 6.5113
+   },
+   {
+    "term": "rtas ",
+    "log_prob": -6.2351,
+    "contrast": 6.4732
+   }
+  ],
+  "Perawatan Diri": [
+   {
+    "term": "body",
+    "log_prob": -6.7817,
+    "contrast": 6.4793
+   },
+   {
+    "term": "gigi ",
+    "log_prob": -6.8471,
+    "contrast": 6.4182
+   },
+   {
+    "term": "body ",
+    "log_prob": -6.8673,
+    "contrast": 6.3994
+   },
+   {
+    "term": "otio",
+    "log_prob": -6.5101,
+    "contrast": 6.347
+   },
+   {
+    "term": " body",
+    "log_prob": -6.9243,
+    "contrast": 6.3462
+   },
+   {
+    "term": "otion",
+    "log_prob": -6.5672,
+    "contrast": 6.3233
+   },
+   {
+    "term": " loti",
+    "log_prob": -6.5722,
+    "contrast": 6.3029
+   },
+   {
+    "term": "deod",
+    "log_prob": -6.9797,
+    "contrast": 6.2945
+   }
+  ],
+  "Rokok & Tembakau": [
+   {
+    "term": "roko",
+    "log_prob": -5.339,
+    "contrast": 7.9075
+   },
+   {
+    "term": "rokok",
+    "log_prob": -5.3793,
+    "contrast": 7.8699
+   },
+   {
+    "term": " roko",
+    "log_prob": -5.3909,
+    "contrast": 7.859
+   },
+   {
+    "term": "okok ",
+    "log_prob": -5.4768,
+    "contrast": 7.7789
+   },
+   {
+    "term": "okok",
+    "log_prob": -5.3212,
+    "contrast": 7.657
+   },
+   {
+    "term": "djaru",
+    "log_prob": -6.1842,
+    "contrast": 7.1186
+   },
+   {
+    "term": "mild",
+    "log_prob": -6.2591,
+    "contrast": 7.0487
+   },
+   {
+    "term": "mild ",
+    "log_prob": -6.2827,
+    "contrast": 7.0267
+   }
+  ],
+  "Rumah Tangga": [
+   {
+    "term": "piri",
+    "log_prob": -6.7304,
+    "contrast": 6.5449
+   },
+   {
+    "term": " piri",
+    "log_prob": -6.7955,
+    "contrast": 6.4841
+   },
+   {
+    "term": "pirin",
+    "log_prob": -6.834,
+    "contrast": 6.4482
+   },
+   {
+    "term": "deter",
+    "log_prob": -6.8425,
+    "contrast": 6.4403
+   },
+   {
+    "term": "eterj",
+    "log_prob": -6.8971,
+    "contrast": 6.3893
+   },
+   {
+    "term": "iring",
+    "log_prob": -7.0025,
+    "contrast": 6.2909
+   },
+   {
+    "term": "rjen ",
+    "log_prob": -7.0109,
+    "contrast": 6.2831
+   },
+   {
+    "term": " klin",
+    "log_prob": -7.0954,
+    "contrast": 6.2042
+   }
+  ],
+  "Tagihan & Utilitas": [
+   {
+    "term": "ihan",
+    "log_prob": -5.9237,
+    "contrast": 7.3227
+   },
+   {
+    "term": "ihan ",
+    "log_prob": -6.0074,
+    "contrast": 7.2446
+   },
+   {
+    "term": " tagi",
+    "log_prob": -6.0366,
+    "contrast": 7.2173
+   },
+   {
+    "term": "agih",
+    "log_prob": -6.0407,
+    "contrast": 7.2135
+   },
+   {
+    "term": "tagih",
+    "log_prob": -6.0872,
+    "contrast": 7.1701
+   },
+   {
+    "term": "gihan",
+    "log_prob": -6.1141,
+    "contrast": 7.145
+   },
+   {
+    "term": "agiha",
+    "log_prob": -6.1334,
+    "contrast": 7.127
+   },
+   {
+    "term": "giha",
+    "log_prob": -6.0268,
+    "contrast": 7.0139
+   }
+  ],
+  "Transportasi": [
+   {
+    "term": " tike",
+    "log_prob": -5.4047,
+    "contrast": 7.2638
+   },
+   {
+    "term": "tiket",
+    "log_prob": -5.4524,
+    "contrast": 6.9999
+   },
+   {
+    "term": "tike",
+    "log_prob": -5.3932,
+    "contrast": 6.7754
+   },
+   {
+    "term": "esaw",
+    "log_prob": -6.5732,
+    "contrast": 6.7079
+   },
+   {
+    "term": "obil ",
+    "log_prob": -6.5826,
+    "contrast": 6.6992
+   },
+   {
+    "term": "iket ",
+    "log_prob": -5.4889,
+    "contrast": 6.6675
+   },
+   {
+    "term": "pesaw",
+    "log_prob": -6.6299,
+    "contrast": 6.655
+   },
+   {
+    "term": "sawat",
+    "log_prob": -6.6322,
+    "contrast": 6.6529
+   }
+  ]
+ }
+}

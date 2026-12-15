@@ -249,7 +249,10 @@ PageResult recognizePage(
   final Prepared prep = prepared ?? prepare(image);
   final BinaryImage binary = prep.binary;
 
-  List<LineBox> bands = detectLines(binary);
+  List<LineBox> bands = detectLines(
+    binary,
+    charHeight: prep.charHeight > 0 ? prep.charHeight : null,
+  );
   if (bands.isEmpty) {
     return PageResult(lines: <RecognizedLine>[], scale: prep.scale, readable: false);
   }
