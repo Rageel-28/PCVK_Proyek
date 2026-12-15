@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/currency_controller.dart';
+import '../theme/profile_controller.dart';
 import '../navigation/app_nav.dart';
+import '../navigation/app_route.dart';
 import '../widgets/app_widgets.dart';
+import '../widgets/profile_avatar.dart';
 import '../theme/theme_controller.dart';
+import 'profile.dart';
 
 /// Screen 12 - Settings.
 class SettingsScreen extends StatefulWidget {
@@ -168,55 +172,39 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
+    final ProfileController profile = ProfileScope.watch(context);
+    return Material(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: () => Navigator.push(context, appRoute(const ProfileScreen())),
         borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-              color: AppColors.avatarColor('Rian Pratama'),
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                'R',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: <Widget>[
+              ProfileAvatar(
+                name: profile.name,
+                avatarPath: profile.avatarPath,
+                size: 54,
               ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Rian Pratama',
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  profile.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textDark,
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  'rian@student.polinema.ac.id',
-                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-                ),
-              ],
-            ),
+              ),
+              Icon(Icons.chevron_right, size: 22, color: AppColors.textMuted),
+            ],
           ),
-          Icon(Icons.chevron_right, size: 22, color: AppColors.textMuted),
-        ],
+        ),
       ),
     );
   }

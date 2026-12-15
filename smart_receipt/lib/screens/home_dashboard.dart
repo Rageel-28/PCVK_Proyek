@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/currency_controller.dart';
+import '../theme/profile_controller.dart';
 import '../navigation/app_nav.dart';
 import '../navigation/app_route.dart';
 import '../widgets/app_widgets.dart';
+import '../widgets/profile_avatar.dart';
 import '../models/models.dart';
 import '../models/receipt_model.dart' as db;
 import '../data/receipt_adapter.dart';
@@ -331,6 +333,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileController profile = ProfileScope.watch(context);
     return Row(
       children: [
         Expanded(
@@ -345,14 +348,10 @@ class _Header extends StatelessWidget {
         ),
         Icon(Icons.notifications_none, size: 26, color: AppColors.textDark),
         const SizedBox(width: 14),
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.avatarColor('Rian Pratama'),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(Icons.person, size: 22, color: Colors.white),
+        ProfileAvatar(
+          name: profile.name,
+          avatarPath: profile.avatarPath,
+          size: 40,
         ),
       ],
     );
@@ -376,6 +375,7 @@ class _GreetingSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileController profile = ProfileScope.watch(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -394,8 +394,9 @@ class _GreetingSection extends StatelessWidget {
               ),
               SizedBox(height: 5),
               Text(
-                'Selamat datang, Rian',
+                'Selamat datang, ${profile.firstName}',
                 maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 18.5,
                   fontWeight: FontWeight.w700,

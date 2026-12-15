@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'ml/item_classifier.dart';
 import 'theme/app_colors.dart';
 import 'theme/currency_controller.dart';
+import 'theme/profile_controller.dart';
 import 'providers/receipt_provider.dart';
 import 'screens/splash_screen.dart';
 import 'theme/theme_controller.dart';
@@ -12,6 +13,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await themeController.load();
   await currencyController.load();
+  await profileController.load();
   runApp(const SmartReceiptApp());
 }
 
@@ -100,13 +102,16 @@ class _SmartReceiptAppState extends State<SmartReceiptApp>
         controller: themeController,
         child: CurrencyScope(
           controller: currencyController,
-          child: MaterialApp(
-            title: 'Smart Receipt',
-            debugShowCheckedModeBanner: false,
-            theme: _theme(AppPalette.light, Brightness.light),
-            darkTheme: _theme(AppPalette.dark, Brightness.dark),
-            themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-            home: const SplashScreen(),
+          child: ProfileScope(
+            controller: profileController,
+            child: MaterialApp(
+              title: 'Smart Receipt',
+              debugShowCheckedModeBanner: false,
+              theme: _theme(AppPalette.light, Brightness.light),
+              darkTheme: _theme(AppPalette.dark, Brightness.dark),
+              themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+              home: const SplashScreen(),
+            ),
           ),
         ),
       ),
