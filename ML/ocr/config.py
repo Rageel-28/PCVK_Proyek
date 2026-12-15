@@ -212,7 +212,9 @@ LM_TRUST_THRESHOLD = 1.01     # 1.01 = LM selalu boleh membantah (nonaktif)
 LEXICON_WEIGHT = 0.4
 LEXICON_MAX_DISTANCE = 2.0
 LEXICON_MAX_RATIO = 0.3      # batas jarak edit relatif panjang kata
-LEXICON_TRUST_THRESHOLD = 0.95  # keyakinan di atas ini: leksikon tidak dipakai
+LEXICON_TRUST_THRESHOLD = 0.85  # keyakinan di atas ini: leksikon tidak dipakai
+# 0.85 dari pengukuran set uji asli: 0.95 membuat leksikon menyisipkan huruf
+# pada kata yang sudah benar (MINERAL -> MINERALE).
 
 # ---------------------------------------------------------------------------
 # Split dataset (berdasarkan baris sumber, bukan per karakter)
@@ -225,3 +227,15 @@ RANDOM_SEED = 42
 
 for _d in (DATA_DIR, MODEL_DIR, OUTPUT_DIR):
     _d.mkdir(parents=True, exist_ok=True)
+
+# Kata pendek (<= N glyph) tidak diberi konteks LM: pada kata 2-3 huruf
+# konteks terlalu sedikit dan LM justru sering menimpa bacaan classifier.
+SHORT_WORD_MAX_GLYPHS = 3
+
+# Tinggi gabungan irisan huruf yang disayat artefak miring tidak boleh
+# melebihi rasio ini terhadap tinggi huruf acuan.
+GLYPH_MERGE_STACK_HEIGHT = 1.3
+
+# Hanya pecahan yang lebih sempit dari rasio ini (x lebar acuan) yang digabung;
+# huruf/digit yang sudah selebar normal tidak boleh ikut menempel.
+GLYPH_MERGE_NARROW = 0.75

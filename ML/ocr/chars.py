@@ -298,7 +298,8 @@ def _merge_fragments(
             gap = nxt.left - current.right
             within = current.width + nxt.width <= C.GLYPH_MERGE_RATIO * reference_width
             close = gap <= max(2, int(C.GLYPH_MERGE_GAP_RATIO * current.height))
-            if not (within and close):
+            narrow = max(current.width, nxt.width) < C.GLYPH_MERGE_NARROW * reference_width
+            if not (within and close and narrow):
                 break
             current = Glyph(
                 left=current.left,
@@ -309,7 +310,54 @@ def _merge_fragments(
             index += 1
         merged.append(current)
         index += 1
-    return merged
+    return _merge_stacked(merged, reference_width)
+
+
+def _merge_stacked(glyphs: list[Glyph], reference_width: float) -> list[Glyph]:
+    """Gabungkan pecahan yang bersusun vertikal dalam satu kolom yang sama.
+
+    Artefak tepi foto kadang miring, sehingga menyayat satu huruf menjadi
+    beberapa irisan horizontal yang berhimpit (x-range hampir sama). Irisan
+    digabung kembali bila lebar gabungannya masih seperti huruf normal dan
+    tinggi gabungannya tidak jauh melebihi tinggi acuan — syarat itu
+    mencegah dua huruf pada baris berbeda ikut tergabung.
+    """
+    if len(glyphs) < 2:
+        return glyphs
+    heights = sorted(g.height for g in glyphs)
+    reference_height = float(heights[len(heights) // 2])
+    if reference_height <= 0:
+        return glyphs
+    result: list[Glyph] = []
+    used = [False] * len(glyphs)
+    for i, current in enumerate(glyphs):
+        if used[i]:
+            continue
+        box = current
+        changed = True
+        while changed:
+            changed = False
+            for j, nxt in enumerate(glyphs):
+                if used[j] or j == i:
+                    continue
+                overlap = min(box.right, nxt.right) - max(box.left, nxt.left)
+                if overlap < 0.5 * min(box.width, nxt.width):
+                    continue
+                top = min(box.top, nxt.top)
+                bottom = max(box.bottom, nxt.bottom)
+                width = max(box.right, nxt.right) - min(box.left, nxt.left)
+                height = bottom - top
+                if (
+                    width <= 1.2 * reference_width
+                    and height <= C.GLYPH_MERGE_STACK_HEIGHT * reference_height
+                ):
+                    box = Glyph(left=min(box.left, nxt.left), top=top,
+                                right=max(box.right, nxt.right), bottom=bottom)
+                    used[j] = True
+                    changed = True
+        result.append(box)
+    result.sort(key=lambda g: g.left)
+    return result
 
 
 def _split_to_width(

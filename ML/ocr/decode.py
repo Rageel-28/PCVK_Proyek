@@ -34,6 +34,13 @@ _SPACE_BEFORE_PUNCT = re.compile(r"\s+([.,:])")
 # dipertahankan.
 _SPACE_AFTER_PUNCT_BEFORE_DIGIT = re.compile(r"(?<=\d)([.,:])\s+(?=\d{3}(?!\d))")
 
+# Baris item struk berpola ``<nama> <qty> <harga satuan> <total>``. Ketika
+# qty = 1, harga satuan dan total wajib sama; bila salah satunya terbaca lebih
+# bersih, salinan yang lebih bersih dipakai untuk keduanya.
+_LINE_TOTAL_TAIL = re.compile(
+    r"^(?P<head>.*?)\s+(?P<qty>\d+)\s+(?P<unit>[\d.,]+)\s+(?P<total>[\d.,]+)\s*$"
+)
+
 
 def normalize_spacing(text: str) -> str:
     """Rapikan spasi di sekitar tanda baca angka.
@@ -546,3 +553,30 @@ def decode_line(
             use_lexicon=confidence < C.LEXICON_TRUST_THRESHOLD,
         )
     return text, confidence
+
+
+def reconcile_unit_price(text: str) -> str:
+    """Samakan harga satuan dan total pada baris item dengan ``qty`` 1.
+
+    Pada struk, ``qty`` 1 berarti total = harga satuan. Bila OCR membaca
+    keduanya berbeda (``4.400 4.000``), salah satunya pasti salah. Token yang
+    lebih "bersih" — lebih sedikit huruf pengganti angka — dipakai untuk
+    keduanya. Baris dengan qty lain tidak disentuh karena total = qty × harga.
+    """
+    match = _LINE_TOTAL_TAIL.match(text)
+    if not match or match.group("qty") != "1":
+        return text
+    unit = match.group("unit")
+    total = match.group("total")
+    if unit == total:
+        return text
+    letters = lambda token: sum(ch.isalpha() for ch in token)
+    clean_unit = letters(unit) == 0
+    clean_total = letters(total) == 0
+    if clean_unit != clean_total:
+        better = unit if clean_unit else total
+    elif len(re.sub(r"\D", "", unit)) != len(re.sub(r"\D", "", total)):
+        return text
+    else:
+        better = unit if letters(unit) <= letters(total) else total
+    return f"{match.group('head')} 1 {better} {better}"

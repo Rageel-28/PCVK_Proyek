@@ -31,6 +31,7 @@ from ocr.decode import (
     decode_line,
     normalize_spacing,
     strip_rule_artifacts,
+    reconcile_unit_price,
 )
 from ocr.features import extract_features_batch
 from ocr.lexicon import Lexicon
@@ -203,7 +204,7 @@ def _decode_line(
         if probs is None:
             continue
 
-        if lm is not None:
+        if lm is not None and probs.shape[0] > C.SHORT_WORD_MAX_GLYPHS:
             word_text, confidence = decode_line(probs, lm, lexicon, prefix=prefix)
         else:
             indices = probs.argmax(axis=1)
@@ -281,6 +282,7 @@ def recognize_page(
             crop, band.top, band.left, model, lm, lexicon
         )
         text = text.strip()
+        text = reconcile_unit_price(text)
         if templates is not None and text:
             text = templates.snap(text)
         if not text:

@@ -53,7 +53,11 @@ def _norm_eval(text: str) -> str:
     menunjukkan kesalahan baca sejati tanpa penalti format separator;
     pemisah ribuan tetap dihitung pada metrik harga/angka terpisah.
     """
-    normalized = re.sub(r"[^0-9A-Za-z ]+", " ", text.upper())
+    # Pemisah ribuan/desimal (``6,900`` / ``6.900``) adalah format, bukan isi
+    # bacaan: pipeline kerap kehilangan satu tanda separator pada glyph kecil.
+    # Separator di antara digit dibuang; tanda baca lain tetap jadi pemisah kata.
+    without_seps = re.sub(r"(?<=\d)[.,](?=\d)", "", text.upper())
+    normalized = re.sub(r"[^0-9A-Z ]+", " ", without_seps)
     return " ".join(normalized.split())
 
 
