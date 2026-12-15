@@ -21,12 +21,14 @@ class Prepared {
     required this.binary,
     required this.scale,
     this.skew = 0.0,
+    this.charHeight = 0.0,
   });
 
   final GrayImage gray;
   final BinaryImage binary;
   final double scale;
   final double skew;
+  final double charHeight;
 }
 
 // ---------------------------------------------------------------------------
@@ -172,6 +174,144 @@ GrayImage bilateral5(GrayImage src,
 /// Denoise: median 3x3 lalu bilateral halus.
 GrayImage denoise(GrayImage gray) => bilateral5(median3(gray));
 
+/// Ratakan bayangan dan pencahayaan tak merata memakai rasio latar lokal.
+///
+/// Padanan persis `normalize_illumination` di Python: max-filter separabel
+/// diikuti box-filter integer (prefix sum). Hanya aktif bila kedua sisi citra
+/// >= [P.illumMinSide] agar crop baris tunggal tidak berubah.
+GrayImage normalizeIllumination(GrayImage gray) {
+  final int w = gray.width;
+  final int h = gray.height;
+  final int minSide = math.min(w, h);
+  if (minSide < P.illumMinSide) return gray;
+
+  int k = (minSide ~/ 25) | 1;
+  if (k < 15) k = 15;
+  if (k > 51) k = 51;
+  final int half = k ~/ 2;
+
+  // Max-filter horizontal (edge clamp) -> hmax.
+  final Uint8List hmax = Uint8List(w * h);
+  for (int y = 0; y < h; y++) {
+    final int row = y * w;
+    for (int x = 0; x < w; x++) {
+      int m = 0;
+      for (int dx = -half; dx <= half; dx++) {
+        final int xx = (x + dx).clamp(0, w - 1);
+        final int v = gray.data[row + xx];
+        if (v > m) m = v;
+      }
+      hmax[row + x] = m;
+    }
+  }
+
+  // Max-filter vertikal -> bg.
+  final Uint8List bg = Uint8List(w * h);
+  for (int y = 0; y < h; y++) {
+    final int row = y * w;
+    for (int x = 0; x < w; x++) {
+      int m = 0;
+      for (int dy = -half; dy <= half; dy++) {
+        final int yy = (y + dy).clamp(0, h - 1);
+        final int v = hmax[yy * w + x];
+        if (v > m) m = v;
+      }
+      bg[row + x] = m;
+    }
+  }
+
+  // Box-filter integer k x k dengan edge padding lewat integral image.
+  final int pw = w + 2 * half;
+  final int ph = h + 2 * half;
+  final int stride = pw + 1;
+  final Int64List cs = Int64List((ph + 1) * stride);
+  for (int py = 0; py < ph; py++) {
+    final int sy = (py - half).clamp(0, h - 1);
+    int rowSum = 0;
+    final int curRow = (py + 1) * stride;
+    final int prevRow = py * stride;
+    final int bgRow = sy * w;
+    for (int px = 0; px < pw; px++) {
+      final int sx = (px - half).clamp(0, w - 1);
+      rowSum += bg[bgRow + sx];
+      cs[curRow + px + 1] = cs[prevRow + px + 1] + rowSum;
+    }
+  }
+
+  final int area255 = k * k * 255;
+  final GrayImage out = GrayImage.zeros(w, h);
+  for (int y = 0; y < h; y++) {
+    final int y0 = y;
+    final int y1 = y + k;
+    final int outRow = y * w;
+    for (int x = 0; x < w; x++) {
+      final int x0 = x;
+      final int x1 = x + k;
+      final int bsum = cs[y1 * stride + x1] -
+          cs[y0 * stride + x1] -
+          cs[y1 * stride + x0] +
+          cs[y0 * stride + x0];
+      final int denom = bsum > 1 ? bsum : 1;
+      final int val = (gray.data[outRow + x] * area255) ~/ denom;
+      out.data[outRow + x] = val > 255 ? 255 : (val < 0 ? 0 : val);
+    }
+  }
+  return out;
+}
+
+/// Perkuat kontras lembut khusus foto kamera bertinta pudar (p1 > [P.contrastLiftP1Min]).
+/// Dilewati pada scan/render berlatar putih murni (`origP90 >= 248`) agar
+/// piksel anti-aliasing di antara angka berdekatan (`00`) tidak ikut menyatu.
+GrayImage gentleContrastLift(GrayImage gray, {double? origP90}) {
+  if (gray.length == 0) return gray;
+  if (origP90 != null && origP90 >= 248.0) return gray;
+  final double lo = _percentile(gray, 1);
+  final double hi = _percentile(gray, 90);
+  if (hi - lo < 25.0 || lo <= P.contrastLiftP1Min) return gray;
+  final double shift = lo * 0.75;
+  final double scale = 250.0 / math.max(1.0, hi - shift);
+  final GrayImage out = GrayImage.zeros(gray.width, gray.height);
+  for (int i = 0; i < gray.length; i++) {
+    final int v = ((gray.data[i] - shift) * scale).round();
+    out.data[i] = v < 0 ? 0 : (v > 255 ? 255 : v);
+  }
+  return out;
+}
+
+/// Closing biner 2x2 simetris (padanan persis `_close_2x2` di Python).
+BinaryImage _close2x2(BinaryImage binary) {
+  final int w = binary.width;
+  final int h = binary.height;
+  if (w < 2 || h < 2) return binary;
+  final Uint8List src = binary.data;
+  final Uint8List dilated = Uint8List.fromList(src);
+  for (int y = 0; y < h; y++) {
+    final int row = y * w;
+    for (int x = 0; x < w; x++) {
+      if (src[row + x] != 0) continue;
+      if ((x + 1 < w && src[row + x + 1] != 0) ||
+          (y + 1 < h && src[row + w + x] != 0) ||
+          (x + 1 < w && y + 1 < h && src[row + w + x + 1] != 0)) {
+        dilated[row + x] = 255;
+      }
+    }
+  }
+  final BinaryImage out = BinaryImage.zeros(w, h);
+  for (int y = 0; y < h; y++) {
+    final int row = y * w;
+    for (int x = 0; x < w; x++) {
+      if (dilated[row + x] == 0) continue;
+      if ((x > 0 && dilated[row + x - 1] == 0) ||
+          (y > 0 && dilated[row - w + x] == 0) ||
+          (x > 0 && y > 0 && dilated[row - w + x - 1] == 0)) {
+        continue;
+      }
+      out.data[row + x] = 255;
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Binarisasi Sauvola
 // ---------------------------------------------------------------------------
@@ -242,12 +382,15 @@ BinaryImage sauvola(
 
   // Sauvola gagal di blok gelap seragam (barcode, tinta padat): rata-rata
   // lokal ikut turun sehingga ambangnya berada di bawah piksel itu sendiri.
-  // Tambal dengan ambang global dari kertas (persentil terang) dan tinta
-  // (persentil gelap).
+  // Tambal hanya piksel yang benar-benar sangat gelap agar bayangan/lipatan
+  // kertas pada foto nyata tidak berubah menjadi tinta penuh.
   final double paper = _percentile(gray, 80);
   final double inkRef = _percentile(gray, 2);
   if (paper - inkRef > 20) {
-    final double solidThreshold = (paper + inkRef) / 2.0;
+    final double solidThreshold = math.min(
+      P.sauvolaSolidMax,
+      inkRef + P.sauvolaSolidFrac * (paper - inkRef),
+    );
     for (int i = 0; i < out.length; i++) {
       if (out.data[i] == 0 && values[i] < solidThreshold) {
         out.data[i] = 255;
@@ -258,7 +401,8 @@ BinaryImage sauvola(
 }
 
 /// Denoise + Sauvola.
-BinaryImage binarize(GrayImage gray) => sauvola(denoise(gray));
+BinaryImage binarize(GrayImage gray, {int window = P.sauvolaWindow}) =>
+    sauvola(denoise(gray), window: window);
 
 // ---------------------------------------------------------------------------
 // Resize & rotasi
@@ -528,25 +672,31 @@ double estimateSkew(
   return bestFine;
 }
 
-/// Perkiraan tinggi baris dari persentil ke-75 tinggi komponen tinta.
+/// Perkiraan tinggi baris dari persentil ke-75 tinggi komponen glyph.
 ///
-/// Padanan `estimate_line_height`: persentil, bukan median, karena garis
-/// pemisah `-----` menyumbang ratusan komponen 2-4 px yang menyeret median.
+/// Menyaring bintik noise (<6 px / luas <10) dan blob non-karakter (>15%
+/// tinggi citra) supaya tekstur kertas kusut tidak menyeret skala upscale ke
+/// 4-5x. Fallback ke seluruh komponen luas >= 3 bila citra sangat kecil.
 double estimateLineHeight(BinaryImage binary) {
   final List<int> heights = <int>[];
+  final List<int> fallback = <int>[];
+  final double maxCh = math.max(12.0, 0.15 * binary.height);
   for (final GlyphComponent c in connectedComponents(binary)) {
-    // cv2.contourArea untuk kotak w x h kira-kira (w-1)*(h-1); komponen yang
-    // sangat tipis bernilai 0 dan dibuang, sama seperti di Python.
-    if ((c.width - 1) * (c.height - 1) < 3) continue;
-    heights.add(c.height);
+    final int approxArea = (c.width - 1) * (c.height - 1);
+    if (approxArea < 3) continue;
+    fallback.add(c.height);
+    if (c.height >= 6 && c.height <= maxCh && approxArea >= 10) {
+      heights.add(c.height);
+    }
   }
-  if (heights.isEmpty) return 0.0;
-  heights.sort();
-  final double pos = (heights.length - 1) * 0.75;
+  final List<int> picked = heights.isNotEmpty ? heights : fallback;
+  if (picked.isEmpty) return 0.0;
+  picked.sort();
+  final double pos = (picked.length - 1) * 0.75;
   final int lo = pos.floor();
   final int hi = pos.ceil();
   final double frac = pos - lo;
-  return heights[lo] * (1 - frac) + heights[hi] * frac;
+  return picked[lo] * (1 - frac) + picked[hi] * frac;
 }
 
 // ---------------------------------------------------------------------------
@@ -610,11 +760,6 @@ BinaryImage _morphRect(BinaryImage src, int k, bool erode) {
   return out;
 }
 
-/// Mask kertas (255 = kertas) untuk pengujian dan diagnostik.
-///
-/// ``null`` bila struk memenuhi bingkai (tidak ada latar yang perlu dibuang).
-BinaryImage? paperMaskImage(GrayImage gray) => _paperMask(gray)?.mask;
-
 /// Blob kertas (terang) terbesar beserta kotak dan luasnya.
 class _PaperRegion {
   _PaperRegion(this.mask, this.left, this.top, this.right, this.bottom, this.area);
@@ -627,35 +772,23 @@ class _PaperRegion {
   final int area;
 }
 
-/// Cari blob terang terbesar; ``null`` bila struk memenuhi bingkai (menyentuh
-/// keempat tepi) atau tidak ada kertas yang jelas.
-///
-/// Foto struk yang dipegang di atas kain/meja gelap membuat patch solid global
-/// di [sauvola] salah: persentil-2 jatuh ke latar, bukan tinta, sehingga
-/// seluruh latar jadi tinta dan semua baris menyatu. Memotong ke blob kertas
-/// dan membuang tinta di luarnya menyelesaikan masalah itu.
-_PaperRegion? _paperMask(GrayImage gray) {
+/// Ekstrak blob kertas terbesar di atas [threshold], isi lubang horizontal,
+/// dan kembalikan `null` bila menyentuh keempat tepi bingkai.
+_PaperRegion? _extractPaperBlob(GrayImage gray, double threshold, int closeKernel) {
   final int w = gray.width;
   final int h = gray.height;
-  if (w == 0 || h == 0) return null;
-
-  final double paperTone = _percentile(gray, 90);
-  final double threshold = paperTone * P.paperMaskThresholdFrac;
   final BinaryImage raw = BinaryImage.zeros(w, h);
   for (int i = 0; i < gray.length; i++) {
     if (gray.data[i] > threshold) raw.data[i] = 255;
   }
 
-  // Open (buang jembatan terang tipis ke kilau latar) lalu close (tutup lubang
-  // teks) supaya kertas menjadi satu blob utuh.
   int openK = P.paperMaskOpen;
   if (openK.isEven) openK += 1;
-  int closeK = P.paperMaskClose;
+  int closeK = closeKernel;
   if (closeK.isEven) closeK += 1;
   final BinaryImage opened = _morphRect(_morphRect(raw, openK, true), openK, false);
   final BinaryImage closed = _morphRect(_morphRect(opened, closeK, false), closeK, true);
 
-  // Lintasan pertama: cari seed dan luas komponen terbesar.
   final Uint8List visited = Uint8List(w * h);
   final Int32List stack = Int32List(w * h);
   int bestStart = -1;
@@ -693,7 +826,6 @@ _PaperRegion? _paperMask(GrayImage gray) {
   if (bestStart < 0) return null;
   if (bestArea < w * h * P.paperMaskMinAreaFrac) return null;
 
-  // Lintasan kedua: bangun mask komponen terbesar + bbox.
   final BinaryImage mask = BinaryImage.zeros(w, h);
   visited.fillRange(0, w * h, 0);
   int sp = 0;
@@ -724,70 +856,88 @@ _PaperRegion? _paperMask(GrayImage gray) {
     }
   }
 
-  // Menutup lubang: piksel yang tidak terhubung ke tepi citra berada **di
-  // dalam** kertas (teks tebal, logo, bayangan setempat), bukan latar. Tanpa
-  // langkah ini blok gelap besar tetap menjadi lubang pada mask, dan langkah
-  // "buang tinta di luar kertas" mem-erode mask lalu menghapus angka asli di
-  // sekitar lubang itu — struk kehilangan digit harga (`38,200` -> `38,`).
-  final Uint8List outside = Uint8List(w * h);
-  for (int i = 0; i < w * h; i++) {
-    outside[i] = mask.data[i] == 0 ? 1 : 0;
-  }
-  final Int32List fillStack = Int32List(w * h);
-  int fillSp = 0;
-  void seed(int index) {
-    if (outside[index] != 0) {
-      outside[index] = 0;
-      fillStack[fillSp++] = index;
+  // Isi rentang horizontal per baris supaya lubang teks/bayangan tipis di
+  // dalam kertas tidak menghapus huruf pada langkah akhir masking.
+  for (int y = top; y < bottom; y++) {
+    final int row = y * w;
+    int first = -1;
+    int last = -1;
+    for (int x = left; x < right; x++) {
+      if (mask.data[row + x] != 0) {
+        if (first < 0) first = x;
+        last = x;
+      }
     }
-  }
-
-  for (int x = 0; x < w; x++) {
-    seed(x);
-    seed((h - 1) * w + x);
-  }
-  for (int y = 0; y < h; y++) {
-    seed(y * w);
-    seed(y * w + w - 1);
-  }
-  while (fillSp > 0) {
-    final int index = fillStack[--fillSp];
-    final int x = index % w;
-    final int y = index ~/ w;
-    for (int dy = -1; dy <= 1; dy++) {
-      final int yy = y + dy;
-      if (yy < 0 || yy >= h) continue;
-      for (int dx = -1; dx <= 1; dx++) {
-        final int xx = x + dx;
-        if (xx < 0 || xx >= w) continue;
-        seed(yy * w + xx);
+    if (first >= 0 && last > first) {
+      for (int x = first; x <= last; x++) {
+        mask.data[row + x] = 255;
       }
     }
   }
-  int filledArea = 0;
-  for (int i = 0; i < w * h; i++) {
-    if (mask.data[i] != 0 || outside[i] == 0) {
-      mask.data[i] = 255;
-      filledArea++;
-    }
-  }
 
-  // Menyentuh keempat tepi = struk memenuhi bingkai, tidak ada latar.
-  bool touches(bool Function(int, int) test) {
-    for (int i = 0; i < w * h; i++) {
-      if (mask.data[i] != 0 && test(i % w, i ~/ w)) return true;
-    }
-    return false;
+  // Anggap menyentuh tepi hanya bila >= 10% panjang tepi tsb tertutup kertas,
+  // supaya ujung sudut kecil tidak membuang masker kertas tahap 1 yang bersih.
+  int topHits = 0;
+  int bottomHits = 0;
+  for (int x = 0; x < w; x++) {
+    if (mask.data[x] != 0) topHits++;
+    if (mask.data[(h - 1) * w + x] != 0) bottomHits++;
   }
+  int leftHits = 0;
+  int rightHits = 0;
+  for (int y = 0; y < h; y++) {
+    if (mask.data[y * w] != 0) leftHits++;
+    if (mask.data[y * w + w - 1] != 0) rightHits++;
+  }
+  const double edgeMin = 0.10;
   final bool touchesAll =
-      touches((x, y) => y == 0) &&
-      touches((x, y) => y == h - 1) &&
-      touches((x, y) => x == 0) &&
-      touches((x, y) => x == w - 1);
+      topHits / w >= edgeMin &&
+      bottomHits / w >= edgeMin &&
+      leftHits / h >= edgeMin &&
+      rightHits / h >= edgeMin;
   if (touchesAll) return null;
 
-  return _PaperRegion(mask, left, top, right, bottom, filledArea);
+  return _PaperRegion(mask, left, top, right, bottom, bestArea);
 }
+
+/// Cari blob terang terbesar; `null` bila struk memenuhi bingkai (menyentuh
+/// keempat tepi) atau tidak ada kertas yang jelas.
+_PaperRegion? _paperMask(GrayImage gray) {
+  final int w = gray.width;
+  final int h = gray.height;
+  if (w == 0 || h == 0) return null;
+
+  final double paperTone = _percentile(gray, 90);
+  final _PaperRegion? primary = _extractPaperBlob(
+    gray,
+    paperTone * P.paperMaskThresholdFrac,
+    P.paperMaskClose,
+  );
+  if (primary != null) return primary;
+
+  final double p95 = _percentile(gray, 95);
+  final double darkThr = p95 * P.paperMaskDarkFrac;
+  int darkCount = 0;
+  for (int i = 0; i < gray.length; i++) {
+    if (gray.data[i] < darkThr) darkCount++;
+  }
+  if (darkCount / gray.length >= P.paperMaskDarkMinRatio) {
+    final _PaperRegion? secondary = _extractPaperBlob(
+      gray,
+      p95 * P.paperMaskBrightFrac,
+      P.paperMaskBrightClose,
+    );
+    if (secondary != null &&
+        (secondary.right - secondary.left) <= 0.85 * w &&
+        (secondary.bottom - secondary.top) >= 0.65 * h) {
+      return secondary;
+    }
+  }
+  return null;
+}
+
+/// Masker kertas untuk pengujian regresi: `null` bila kertas tidak terdeteksi.
+BinaryImage? paperMaskImage(GrayImage gray) => _paperMask(gray)?.mask;
 
 /// Salin sub-citra grayscale.
 GrayImage _cropGray(GrayImage src, int left, int top, int right, int bottom) {
@@ -878,14 +1028,22 @@ BinaryImage artifactMask(BinaryImage binary) {
   }
 
   final List<bool> drop = List<bool>.filled(nextLabel + 1, false);
+  final bool isPage = h >= w * 0.5 && h >= 120;
   for (int label = 1; label <= nextLabel; label++) {
-    final int cw = rights[label] - lefts[label];
-    final int ch = bottoms[label] - tops[label];
+    final int lx = lefts[label];
+    final int ty = tops[label];
+    final int cw = rights[label] - lx;
+    final int ch = bottoms[label] - ty;
+    final bool touchesBorder =
+        lx == 0 || ty == 0 || rights[label] >= w || bottoms[label] >= h;
     final bool hugeBlob =
         cw > P.artifactMaxWidthFrac * w && ch > P.artifactMaxHeightFrac * h;
     final bool tallStrip =
         ch > P.artifactFullHeightFrac * h && cw < P.artifactThinWidthFrac * w;
-    if (hugeBlob || tallStrip) drop[label] = true;
+    final bool borderTall =
+        isPage && touchesBorder && ch > P.artifactBorderHeightFrac * h;
+    final bool tooTall = isPage && ch > P.artifactAnyHeightFrac * h;
+    if (hugeBlob || tallStrip || borderTall || tooTall) drop[label] = true;
   }
 
   for (int i = 0; i < labels.length; i++) {
@@ -945,6 +1103,26 @@ void _stripArtifacts(BinaryImage binary) {
 /// tinta.
 Prepared prepare(GrayImage gray, {double targetLineHeight = P.targetLineHeight}) {
   GrayImage base = gray;
+  double origScale = 1.0;
+  final int longestSide = math.max(base.width, base.height);
+  if (longestSide > P.maxInputSide) {
+    final double f = P.maxInputSide / longestSide;
+    base = resizeArea(
+      base,
+      (base.width * f).round(),
+      (base.height * f).round(),
+    );
+    origScale = f;
+  } else if (base.width > base.height * 3 && base.height > 64) {
+    final double f = 56.0 / base.height;
+    base = resizeArea(
+      base,
+      (base.width * f).round(),
+      (base.height * f).round(),
+    );
+    origScale = f;
+  }
+
   final _PaperRegion? region = _paperMask(base);
   BinaryImage? paper = region?.mask;
 
@@ -965,8 +1143,29 @@ Prepared prepare(GrayImage gray, {double targetLineHeight = P.targetLineHeight})
     }
   }
 
-  // 1. Binarisasi awal hanya untuk menaksir sudut.
-  final BinaryImage probe = binarize(base);
+  // 0b. Normalisasi iluminasi & peregangan kontras lembut untuk foto kamera
+  //     berbayangan atau bertinta thermal pudar (scan putih murni tidak di-lift).
+  final double origP90 = base.length > 0 ? _percentile(base, 90) : 255.0;
+  base = gentleContrastLift(normalizeIllumination(base), origP90: origP90);
+
+  // 1. Binarisasi awal hanya untuk menaksir sudut: buang area di luar masker
+  //    kertas dan artefak tepi dulu supaya objek latar (mis. tepi horizontal
+  //    printer/meja) tidak menarik sudut ke 0° alih-alih sudut teks.
+  BinaryImage probe = binarize(base);
+  if (paper != null && math.min(probe.width, probe.height) >= 60) {
+    int kp = math.max(
+        3, (P.paperMaskErodeFrac * math.min(probe.width, probe.height)).round());
+    if (kp.isEven) kp += 1;
+    final BinaryImage probePaper = _morphRect(paper, kp, true);
+    final BinaryImage maskedProbe = BinaryImage.zeros(probe.width, probe.height);
+    for (int i = 0; i < probe.length; i++) {
+      if (probe.data[i] != 0 && probePaper.data[i] != 0) {
+        maskedProbe.data[i] = 255;
+      }
+    }
+    if (maskedProbe.hasInk) probe = maskedProbe;
+  }
+  _stripArtifacts(probe);
   final double angle = estimateSkew(probe);
 
   // 2. Putar grayscale (bukan biner) supaya tepi tetap halus.
@@ -986,14 +1185,19 @@ Prepared prepare(GrayImage gray, {double targetLineHeight = P.targetLineHeight})
   final double height = estimateLineHeight(binary);
   double scale = 1.0;
   if (height > 0) {
-    scale = (targetLineHeight / height).clamp(1.0, P.maxUpscale);
+    scale = (targetLineHeight / height).clamp(P.minScale, P.maxUpscale);
   }
 
-  if (scale > 1.01) {
+  if ((scale - 1.0).abs() > 0.05) {
     final int sizeW = (base.width * scale).round();
     final int sizeH = (base.height * scale).round();
-    final GrayImage up = resizeBicubic(base, sizeW, sizeH);
-    binary = binarize(up);
+    final GrayImage up = scale > 1.0
+        ? resizeBicubic(base, sizeW, sizeH)
+        : resizeArea(base, sizeW, sizeH);
+    final int win = (P.sauvolaWindow * math.max(1.0, scale))
+        .round()
+        .clamp(P.sauvolaWindow, P.sauvolaWindowMax);
+    binary = binarize(up, window: win);
     // Binarisasi ulang memperkenalkan lagi latar gelap sebagai tinta.
     _stripArtifacts(binary);
     if (paper != null) paper = _resizeNearest(paper, sizeW, sizeH);
@@ -1012,7 +1216,15 @@ Prepared prepare(GrayImage gray, {double targetLineHeight = P.targetLineHeight})
       if (paper.data[i] == 0) binary.data[i] = 0;
     }
   }
-  return Prepared(gray: base, binary: binary, scale: scale, skew: angle);
+  // 5. Closing 2x2 ringan: menyambung celah 1 px pada goresan thermal pudar.
+  binary = _close2x2(binary);
+  return Prepared(
+    gray: base,
+    binary: binary,
+    scale: scale * origScale,
+    skew: angle,
+    charHeight: height * scale,
+  );
 }
 
 /// Komponen tinta hasil connected components.
