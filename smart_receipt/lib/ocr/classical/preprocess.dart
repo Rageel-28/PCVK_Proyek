@@ -610,6 +610,11 @@ BinaryImage _morphRect(BinaryImage src, int k, bool erode) {
   return out;
 }
 
+/// Mask kertas (255 = kertas) untuk pengujian dan diagnostik.
+///
+/// ``null`` bila struk memenuhi bingkai (tidak ada latar yang perlu dibuang).
+BinaryImage? paperMaskImage(GrayImage gray) => _paperMask(gray)?.mask;
+
 /// Blob kertas (terang) terbesar beserta kotak dan luasnya.
 class _PaperRegion {
   _PaperRegion(this.mask, this.left, this.top, this.right, this.bottom, this.area);
@@ -719,6 +724,54 @@ _PaperRegion? _paperMask(GrayImage gray) {
     }
   }
 
+  // Menutup lubang: piksel yang tidak terhubung ke tepi citra berada **di
+  // dalam** kertas (teks tebal, logo, bayangan setempat), bukan latar. Tanpa
+  // langkah ini blok gelap besar tetap menjadi lubang pada mask, dan langkah
+  // "buang tinta di luar kertas" mem-erode mask lalu menghapus angka asli di
+  // sekitar lubang itu — struk kehilangan digit harga (`38,200` -> `38,`).
+  final Uint8List outside = Uint8List(w * h);
+  for (int i = 0; i < w * h; i++) {
+    outside[i] = mask.data[i] == 0 ? 1 : 0;
+  }
+  final Int32List fillStack = Int32List(w * h);
+  int fillSp = 0;
+  void seed(int index) {
+    if (outside[index] != 0) {
+      outside[index] = 0;
+      fillStack[fillSp++] = index;
+    }
+  }
+
+  for (int x = 0; x < w; x++) {
+    seed(x);
+    seed((h - 1) * w + x);
+  }
+  for (int y = 0; y < h; y++) {
+    seed(y * w);
+    seed(y * w + w - 1);
+  }
+  while (fillSp > 0) {
+    final int index = fillStack[--fillSp];
+    final int x = index % w;
+    final int y = index ~/ w;
+    for (int dy = -1; dy <= 1; dy++) {
+      final int yy = y + dy;
+      if (yy < 0 || yy >= h) continue;
+      for (int dx = -1; dx <= 1; dx++) {
+        final int xx = x + dx;
+        if (xx < 0 || xx >= w) continue;
+        seed(yy * w + xx);
+      }
+    }
+  }
+  int filledArea = 0;
+  for (int i = 0; i < w * h; i++) {
+    if (mask.data[i] != 0 || outside[i] == 0) {
+      mask.data[i] = 255;
+      filledArea++;
+    }
+  }
+
   // Menyentuh keempat tepi = struk memenuhi bingkai, tidak ada latar.
   bool touches(bool Function(int, int) test) {
     for (int i = 0; i < w * h; i++) {
@@ -733,7 +786,7 @@ _PaperRegion? _paperMask(GrayImage gray) {
       touches((x, y) => x == w - 1);
   if (touchesAll) return null;
 
-  return _PaperRegion(mask, left, top, right, bottom, bestArea);
+  return _PaperRegion(mask, left, top, right, bottom, filledArea);
 }
 
 /// Salin sub-citra grayscale.

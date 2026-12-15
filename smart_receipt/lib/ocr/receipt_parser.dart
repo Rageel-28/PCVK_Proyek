@@ -284,13 +284,27 @@ class ReceiptParser {
   /// Both `,` and `.` are accepted as thousands separators, matching how
   /// Indonesian receipts are printed. A parenthesised or trailing-minus value
   /// is returned negative.
+  ///
+  /// OCR routinely leaves debris on the right of an amount (`10.500.11.`,
+  /// `4.700...`, `500.`), because dots from paper texture and receipt rules get
+  /// read as characters. Those are cleaned here rather than rejected: without
+  /// it, a single dirty token at the end of a row hides every clean amount to
+  /// its left.
   int? amountValue(String raw) {
     String t = raw.trim();
     if (t.isEmpty) {
       return null;
     }
-    // Drop trailing punctuation left behind by OCR, e.g. "7.000,".
-    t = t.replaceAll(RegExp(r'[,:;]+$'), '');
+    // Drop trailing punctuation left behind by OCR, e.g. "7.000," or "4.700...".
+    // Only accept the cleaned form when it still looks like a real amount (three
+    // digits or a thousands separator), so `5.` inside a product name does not
+    // silently become a price of 5.
+    final String stripped = t.replaceAll(RegExp(r'[.,:;]+$'), '');
+    if (stripped != t &&
+        (RegExp(r'\d{3}').hasMatch(stripped) ||
+            RegExp(r'\d{1,3}[.,]\d{3}').hasMatch(stripped))) {
+      t = stripped;
+    }
     t = t.replaceAll(RegExp(r'^rp\.?', caseSensitive: false), '').trim();
 
     bool negative = false;
@@ -311,12 +325,27 @@ class ReceiptParser {
     if (_amountShape.hasMatch(t)) {
       value = int.tryParse(t.replaceAll(RegExp(r'[^0-9]'), ''));
     } else {
-      value = _recoverMangledAmount(t);
+      value = _recoverMangledAmount(t) ?? _leadingGroupedAmount(t);
     }
     if (value == null) {
       return null;
     }
     return negative ? -value : value;
+  }
+
+  /// Reads the leading thousands-grouped amount of a token that has trailing
+  /// debris glued to it, e.g. `10.500.11.` -> `10.500`.
+  ///
+  /// The grouped shape (`\d{1,3}` followed by complete `.ddd`/`,ddd` groups) is
+  /// required on purpose: a bare digit run must never be truncated, otherwise a
+  /// phone number such as `0287386631` would be read as `0287386`.
+  int? _leadingGroupedAmount(String t) {
+    final RegExpMatch? m =
+        RegExp(r'^(\d{1,3}(?:[.,]\d{3})+)').firstMatch(t);
+    if (m == null) {
+      return null;
+    }
+    return int.tryParse(m.group(1)!.replaceAll(RegExp(r'[^0-9]'), ''));
   }
 
   /// Recovers an amount whose thousands separator and/or zeros were misread by
@@ -360,6 +389,32 @@ class ReceiptParser {
   static bool _isMultiplier(String token) {
     final String t = token.toLowerCase();
     return t == 'x' || t == '*' || t == '@';
+  }
+
+  /// True when [token] is OCR debris rather than a word or an amount.
+  ///
+  /// Two shapes are recognised:
+  /// * it contains digits but is not a valid amount (`200.11`, `10.500.11.`);
+  /// * it has no digits and no alphabetic run of three or more letters (`+I.`,
+  ///   `S&S`, `T`).
+  ///
+  /// A real word is never junk, so `SABUN LEMON` keeps its last token.
+  bool _isTrailingOcrJunk(String token) {
+    final String t = token.trim();
+    if (t.isEmpty) {
+      return false;
+    }
+    if (RegExp(r'\d').hasMatch(t)) {
+      return true;
+    }
+    int longestRun = 0;
+    for (final RegExpMatch m in RegExp(r'[A-Za-z]+').allMatches(t)) {
+      final int length = m.group(0)!.length;
+      if (length > longestRun) {
+        longestRun = length;
+      }
+    }
+    return longestRun < 3;
   }
 
   // ---------------------------------------------------------------------------
@@ -947,16 +1002,48 @@ class ReceiptParser {
           .toList(),
     );
 
+    // Buang sampah OCR di ujung kanan baris sebelum membaca angka. Struk thermal
+    // sering menyisakan token seperti `+I.` atau `200.11` setelah nominal, dan
+    // token itu membuat pembacaan berhenti sebelum sempat mencapai angka bersih
+    // di sebelah kirinya. Hanya token yang jelas sampah yang dilewati (maks 2),
+    // dan hanya bila masih ada angka tersisa di kiri — sehingga nama produk
+    // seperti `SABUN LEMON` tidak ikut terpotong.
+    int end = tokens.length;
+    int skipped = 0;
+    while (end > 0 && skipped < 2) {
+      final String token = tokens[end - 1];
+      if (amountValue(token) != null || _isMultiplier(token)) {
+        break;
+      }
+      if (!_isTrailingOcrJunk(token)) {
+        break;
+      }
+      end--;
+      skipped++;
+    }
+    if (skipped > 0) {
+      bool hasAmountLeft = false;
+      for (int i = 0; i < end; i++) {
+        if (amountValue(tokens[i]) != null) {
+          hasAmountLeft = true;
+          break;
+        }
+      }
+      if (!hasAmountLeft) {
+        end = tokens.length; // tidak ada angka tersisa: jangan buang apa pun
+      }
+    }
+
     // Scan from the right for the trailing numeric block.
     bool hasMultiplier = false;
-    int cut = tokens.length;
+    int cut = end;
     while (cut > 0) {
       final String token = tokens[cut - 1];
       if (amountValue(token) != null) {
         cut--;
         continue;
       }
-      if (_isMultiplier(token) && cut < tokens.length) {
+      if (_isMultiplier(token) && cut < end) {
         hasMultiplier = true;
         cut--;
         continue;
@@ -966,7 +1053,7 @@ class ReceiptParser {
 
     // Positions of the amount tokens inside the numeric block.
     final List<int> amountPositions = <int>[];
-    for (int i = cut; i < tokens.length; i++) {
+    for (int i = cut; i < end; i++) {
       if (amountValue(tokens[i]) != null) {
         amountPositions.add(i);
       }
@@ -982,7 +1069,7 @@ class ReceiptParser {
           value < 1000 &&
           !token.contains(RegExp(r'[.,()\-]'))) {
         amountPositions.clear();
-        cut = tokens.length;
+        cut = end;
       }
     }
 
@@ -1008,7 +1095,7 @@ class ReceiptParser {
     }
 
     final List<int> numbers = <int>[
-      for (int i = cut; i < tokens.length; i++)
+      for (int i = cut; i < end; i++)
         if (amountValue(tokens[i]) case final int v) v,
     ];
 
@@ -1112,18 +1199,29 @@ class ReceiptParser {
       final int b = nums[1];
       final List<_ItemCandidate> out = <_ItemCandidate>[];
 
+      // An explicit `x` settles it: `2 x 3.500` really is two units at 3.500.
+      if (hasMultiplier && a > 0 && a <= 99) {
+        out.add(_ItemCandidate(qty: a, unit: b, lineTotal: a * b));
+      }
       // `qty lineTotal` — receipts print the line total, so when it divides
       // evenly the first number is the quantity.
       if (a > 0 && a <= 99 && b % a == 0 && b ~/ a >= 100) {
         out.add(_ItemCandidate(qty: a, unit: b ~/ a, lineTotal: b));
       }
-      // `qty unit`
-      if (a > 0 && a <= 99) {
-        out.add(_ItemCandidate(qty: a, unit: b, lineTotal: a * b));
-      }
       // `unit total`
       if (a > 0 && b > 0 && b % a == 0 && b ~/ a <= 99) {
         out.add(_ItemCandidate(qty: b ~/ a, unit: a, lineTotal: b));
+      }
+      // Only two numbers were printed, so the printer never printed a third.
+      // Take the amount as the line total rather than inventing one by
+      // multiplication: a fabricated total makes the receipt stop adding up.
+      if (b >= 100) {
+        out.add(_ItemCandidate(qty: 1, unit: b, lineTotal: b));
+      }
+      // Last resort, kept only so [_reconcile] can pick it when the printed
+      // receipt total proves that the multiplication is right.
+      if (a > 0 && a <= 99) {
+        out.add(_ItemCandidate(qty: a, unit: b, lineTotal: a * b));
       }
       return _dedupe(out);
     }
