@@ -456,7 +456,15 @@ def artifact_mask(binary: np.ndarray) -> np.ndarray:
             is_page and touches_border and ch > C.ARTIFACT_BORDER_HEIGHT_FRAC * h
         )
         too_tall = is_page and ch > C.ARTIFACT_ANY_HEIGHT_FRAC * h
-        if huge or tall or border_tall or too_tall:
+        # Garis tepi kertas yang putus-putus: tinggi hampir setinggi halaman
+        # tetapi tintanya hanya beberapa piksel per baris.
+        sparse = (
+            ch >= C.ARTIFACT_SPARSE_MIN_HEIGHT_FRAC * h
+            and cw < C.ARTIFACT_THIN_WIDTH_FRAC * w
+            and (int(stats[label, cv2.CC_STAT_AREA]) / max(1, ch))
+            < C.ARTIFACT_SPARSE_AREA_PER_ROW
+        )
+        if huge or tall or border_tall or too_tall or sparse:
             drop[label] = True
     mask[drop[labels]] = 255
     return mask
@@ -480,7 +488,10 @@ def artifact_mask_at_scale(binary: np.ndarray) -> np.ndarray:
     )
     mask = artifact_mask(small)
     if not mask.any():
-        return np.zeros((0, 0), np.uint8)
+        # Masker kecil bisa kehilangan garis putus-putus (bukti tingginya
+        # hilang saat diperkecil). Ulangi pada skala penuh sebelum menyerah.
+        full = artifact_mask(binary)
+        return full if full.any() else np.zeros((0, 0), np.uint8)
     return cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST)
 
 

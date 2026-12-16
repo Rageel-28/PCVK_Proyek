@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import cv2
 import numpy as np
 
 import ocr.config as C
@@ -172,6 +173,39 @@ def _line_metrics(
     return float(np.median(widths)), float(np.median(heights))
 
 
+def _drop_margin_bars(band: np.ndarray) -> np.ndarray:
+    """Buang strip gelap setinggi band yang menempel di tepi kiri/kanan.
+
+    Tepi kertas/naungan foto sering terbinarisasi menjadi garis tipis yang
+    ikut masuk ke **setiap** baris sebagai awalan/akhiran ``I``. Komponen
+    seperti itu menjulang setinggi band tetapi jauh lebih sempit dari huruf,
+    jadi bisa dibedakan dari huruf pertama yang asli (mis. ``D`` pada
+    ``Disc.`` yang selebar glyph normal).
+    """
+    h, w = band.shape
+    if h < 16 or w < 16:
+        return band
+    ink = (band > 0).astype(np.uint8)
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    if n < 2:
+        return band
+    heights = stats[1:, cv2.CC_STAT_HEIGHT]
+    median_h = float(np.median(heights[heights > 0])) if (heights > 0).any() else 0.0
+    if median_h <= 0:
+        return band
+    out = band.copy()
+    for label in range(1, n):
+        x = int(stats[label, cv2.CC_STAT_LEFT])
+        cw = int(stats[label, cv2.CC_STAT_WIDTH])
+        ch = int(stats[label, cv2.CC_STAT_HEIGHT])
+        at_edge = x <= 1 or (x + cw) >= w - 1
+        tall = ch >= 0.8 * h
+        narrow = cw <= max(2, 0.35 * median_h)
+        if at_edge and tall and narrow:
+            out[labels == label] = 0
+    return out
+
+
 def _decode_line(
     band: np.ndarray,
     band_top: int,
@@ -300,5 +334,61 @@ def recognize_page(
             )
         )
 
+    results = _drop_repeated_edge_tokens(results)
     readable = len(results) >= 2
     return PageResult(lines=results, scale=prep.scale, readable=readable)
+
+
+def _drop_repeated_edge_tokens(
+    results: list["RecognizedLine"],
+) -> list["RecognizedLine"]:
+    """Buang token sampah yang berulang di tepi hampir semua baris.
+
+    Tepi kertas/naungan foto kadang terbinarisasi sebagai garis tipis di
+    posisi yang sama pada setiap baris; decoder membacanya sebagai ``I`` (atau
+    ``1``/``.``). Token satu karakter yang muncul di tepi yang sama pada
+    >=60% baris tidak mungkin isi struk, jadi dihapus di tingkat halaman.
+    """
+    if len(results) < 5:
+        return results
+    tokens = [r.text.split() for r in results]
+    edge = {"I", "1", "l", "|", ".", "-", ":"}
+
+    def core(token: str) -> str:
+        return "".join(ch for ch in token if ch.isalnum() or ch in "|")
+
+    def repeated(position: int) -> bool:
+        counts: dict[str, int] = {}
+        for row in tokens:
+            if row:
+                key = core(row[position])
+                counts[key] = counts.get(key, 0) + 1
+        limit = 0.6 * len([r for r in tokens if r])
+        return any(tok in edge and n >= limit for tok, n in counts.items())
+
+    drop_first = repeated(0)
+    drop_last = repeated(-1)
+    if not (drop_first or drop_last):
+        return results
+
+    cleaned: list["RecognizedLine"] = []
+    for line, row in zip(results, tokens):
+        if len(row) <= 1:
+            continue
+        if drop_first and core(row[0]) in edge:
+            row = row[1:]
+        if drop_last and core(row[-1]) in edge:
+            row = row[:-1]
+        text = " ".join(row)
+        if text:
+            cleaned.append(
+                RecognizedLine(
+                    text=text,
+                    left=line.left,
+                    top=line.top,
+                    right=line.right,
+                    bottom=line.bottom,
+                    confidence=line.confidence,
+                )
+            )
+    return cleaned

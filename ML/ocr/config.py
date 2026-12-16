@@ -239,3 +239,10 @@ GLYPH_MERGE_STACK_HEIGHT = 1.3
 # Hanya pecahan yang lebih sempit dari rasio ini (x lebar acuan) yang digabung;
 # huruf/digit yang sudah selebar normal tidak boleh ikut menempel.
 GLYPH_MERGE_NARROW = 0.75
+
+# Tepi kertas pada foto bisa terbinarisasi sebagai garis *putus-putus* tipis
+# setinggi halaman (tinta hanya ~1-2 px per baris). Komponen seperti ini
+# hampir tidak terlihat pada citra diperkecil, jadi aturannya diukur pada
+# skala penuh: tinggi >= fraksi halaman dan kerapatan tinta per baris rendah.
+ARTIFACT_SPARSE_MIN_HEIGHT_FRAC = 0.50
+ARTIFACT_SPARSE_AREA_PER_ROW = 3.0
