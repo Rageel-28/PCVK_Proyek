@@ -313,4 +313,51 @@ void main() {
     expect(p.items.any((ParsedItem i) => i.name.contains('SOOBTOTAL')), isFalse);
     expect(p.items.any((ParsedItem i) => i.name.contains('TRANS')), isFalse);
   });
+
+  test('sub-baris DX 2.000 2.000 dan OM 9.0N 9.0.0 tergabung penuh 6/6 item = 38.000', () {
+    final ParsedReceipt p = parser.parse(_raw(<String>[
+      'ALFAMART JOSIA',
+      'JL KEUNAIGAN',
+      'JOSIA',
+      '08897082739',
+      '18.7.2024 08..49.281',
+      'CIMORY',
+      'DX  2.000 2.000',
+      'CIMORY HARETNUT',
+      'OM 9.0N  9.0.0',
+      'FRESTEA KA00',
+      'IX  8.000 8.000',
+      'ICE CREAM AICE',
+      'TX  5.000 5.000',
+      'KANRTER',
+      'IX  10.000 10.000',
+      'LE MINERALE',
+      'IX  4.000 4.000',
+      'TOTAI Rp  38.000',
+      'TUKI Rp  38.000',
+      'LUNAS',
+      'KASIR.. SINTA',
+      'TERIMA KASIH',
+    ]));
+
+    expect(p.store, 'Alfamart');
+    expect(p.total, 38000);
+    expect(p.itemsTotal, 38000);
+    expect(p.items, hasLength(6));
+    expect(
+      p.items.map((ParsedItem i) => i.name).toList(),
+      <String>[
+        'CIMORY',
+        'CIMORY HARETNUT',
+        'FRESTEA KA00',
+        'ICE CREAM AICE',
+        'KANRTER',
+        'LE MINERALE',
+      ],
+    );
+    expect(
+      p.items.map((ParsedItem i) => i.lineTotal).toList(),
+      <int>[2000, 9000, 8000, 5000, 10000, 4000],
+    );
+  });
 }

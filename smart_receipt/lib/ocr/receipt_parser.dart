@@ -788,15 +788,15 @@ class ReceiptParser {
   /// 18,000          <- line total    (numbers below the name)
   /// ```
   /// Token qty+pengali pada sub-baris bertumpuk (mis. `1x`, `2x`, `1K`, `1N`,
-  /// `1S`, `TX`, `TI`, `TO`, `IN`, `IX`, `LX`) yang muncul sebelum harga pada
-  /// format struk 2 baris.
+  /// `1S`, `TX`, `TI`, `TO`, `IN`, `IX`, `LX`, `DX`, `OM`) yang muncul sebelum
+  /// harga pada format struk 2 baris.
   static int? _stackedQtyToken(String token) {
     final String t = token.trim().toUpperCase();
     if (t.length != 2) return null;
-    if (RegExp(r'^[1-9][XKGNS*]$').hasMatch(t)) {
+    if (RegExp(r'^[1-9][XKGNS*M]$').hasMatch(t)) {
       return int.tryParse(t[0]);
     }
-    if (RegExp(r'^[ILT][XKGION8*]$').hasMatch(t)) {
+    if (RegExp(r'^(?:[ILT][XKGION8*]|[ILTD0O][XM])$').hasMatch(t)) {
       return 1;
     }
     return null;
@@ -927,11 +927,12 @@ class ReceiptParser {
       return '1 x $fmt $fmt';
     }
     // Bila kedua kolom harga punya awalan ribuan identik tetapi nol di
-    // belakangnya rusak OCR (mis. `TO 10.GUD0 10.0IND` atau `TO 4.0IN 4.00`),
-    // pulihkan ribuan bulatnya hanya bila tidak ada digit 1-9 pada sufiks.
+    // belakangnya rusak OCR (mis. `TO 10.GUD0 10.0IND`, `TO 4.0IN 4.00`,
+    // `OM 9.0N 9.0.0`), pulihkan ribuan bulatnya hanya bila tidak ada digit
+    // 1-9 pada sufiks.
     if (amounts.isEmpty && tokens.length >= 3) {
       final RegExp corruptedThousands =
-          RegExp(r'^(\d{1,3})[.,]([A-Za-z0\-]{2,4})$');
+          RegExp(r'^(\d{1,3})[.,]([A-Za-z0.\-]{2,4})$');
       final List<int> prefixes = <int>[];
       for (int i = 1; i < tokens.length; i++) {
         final RegExpMatch? m = corruptedThousands.firstMatch(tokens[i]);
