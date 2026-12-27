@@ -214,8 +214,11 @@ class ReceiptParser {
   );
 
   /// `SUB TOTAL` must never win over `TOTAL`.
+  /// `SUB TOTAL` must never win over `TOTAL`. Varian bertanda hubung
+  /// (`SUB-TOTAL`) juga harus dikenali: tanpanya baris subtotal bisa dikira
+  /// total akhir ketika struk tidak mencetak `TOTAL` sama sekali.
   static final RegExp _subtotalWords = RegExp(
-    r'\b(sub\s*total|subtotal)\b',
+    r'\b(sub[\s\-]*total|subtotal)\b',
     caseSensitive: false,
   );
 
@@ -467,7 +470,9 @@ class ReceiptParser {
   }
 
   static final RegExp _taxWords = RegExp(
-    r'\b(ppn|pb1|pb\s*1|pajak|tax|vat|service\s*charge)\b',
+    // `pajak\s*ppn` menangani label yang tercetak menempel (`PAJAKPPN`,
+    // `PAJAK PPN`) — bentuk ini umum di struk toko kue dan restoran.
+    r'\b(ppn|pb1|pb\s*1|pajak\s*ppn|pajak|tax|vat|service\s*charge)\b',
     caseSensitive: false,
   );
 
@@ -576,11 +581,17 @@ class ReceiptParser {
     if (items.isEmpty) {
       warnings.add('Tidak ada item yang terbaca dari struk.');
     } else if (printedTotal != null) {
-      final int gap = total + discounts - itemsTotal;
-      if (gap.abs() > 1) {
+      // Selisih wajar bukan hanya nol: PPN dicetak terpisah (total = item +
+      // pajak) dan struk membulatkan rupiah (68.180 + 6.818 = 74.998 menjadi
+      // 75.000). Ambang 100 rupiah sama dengan `reconciles()`.
+      final int gapWithTax = (total + discounts - taxes - itemsTotal).abs();
+      final int gapWithoutTax = (total + discounts - itemsTotal).abs();
+      final int gap =
+          gapWithTax < gapWithoutTax ? gapWithTax : gapWithoutTax;
+      if (gap > 100) {
         warnings.add(
-          'Total struk dan jumlah item berbeda '
-          '${gap.abs()} rupiah. Periksa harga item.',
+          'Total struk dan jumlah item berbeda $gap rupiah. '
+          'Periksa harga item.',
         );
       }
     }
@@ -966,6 +977,13 @@ class ReceiptParser {
     return '$qty x ${_formatThousands(unit)} ${_formatThousands(lineTotal)}';
   }
 
+  /// Token sampah yang bukan bagian nominal, mis. `--`, `-`, `|`, `+`.
+  static final RegExp _artifactToken = RegExp(r'^[.\-|,:;+_=~\\/()\[\]]+$');
+
+  /// Token yang seluruhnya berisi angka dan pemisah, termasuk nominal yang
+  /// rusak OCR karena qty menempel di harga (`1.20.000` = `1` + `20.000`).
+  static final RegExp _numericishToken = RegExp(r'^\d[\d.,:;+\-]*$');
+
   /// True when every non-multiplier token on the row is an amount (clean or
   /// OCR-mangled), e.g. `4 X 8O700 34O8OO`, or a stacked `1x <price> <total>`
   /// sub-line like `TI 8.000 8.000`.
@@ -979,10 +997,10 @@ class ReceiptParser {
         .toList();
     bool hasAmount = false;
     for (final String token in tokens) {
-      if (_isMultiplier(token)) {
+      if (_isMultiplier(token) || _artifactToken.hasMatch(token)) {
         continue;
       }
-      if (amountValue(token) == null) {
+      if (amountValue(token) == null && !_numericishToken.hasMatch(token)) {
         return false;
       }
       hasAmount = true;
@@ -1300,6 +1318,20 @@ class ReceiptParser {
         .sublist(0, cut)
         .where((String t) => t.trim().isNotEmpty)
         .toList();
+    // Qty yang menempel di sel nama (`-1 FL XMAS 30 OR`) bukan bagian nama.
+    // Hanya dibuang bila didahului artefak OCR (titik/strip/pipa), supaya nama
+    // produk yang memang diawali angka ("2 IN 1 SHAMPOO") tidak terpotong.
+    if (nameTokens.length >= 2 &&
+        RegExp(r'^[.\-|,:;]+\d{1,2}$').hasMatch(nameTokens.first) &&
+        RegExp(r'^[A-Za-z]').hasMatch(nameTokens[1])) {
+      nameTokens.removeAt(0);
+    }
+    // Nominal rusak karena qty menempel ke harga (`1.20.000`, `2.8.500`) tidak
+    // boleh tertinggal di ujung nama barang.
+    while (nameTokens.length >= 2 &&
+        RegExp(r'^\d{1,3}[.,]\d{1,3}[.,]\d{3}$').hasMatch(nameTokens.last)) {
+      nameTokens.removeLast();
+    }
     while (nameTokens.isNotEmpty &&
         RegExp(
           r'^(?:[gcil(\[]?rp)\.?$',

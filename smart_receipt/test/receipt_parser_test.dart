@@ -605,4 +605,81 @@ void main() {
       expect(p.total, 11300);
     });
   });
+
+  group('ReceiptParser label pajak & nama item', () {
+    final ReceiptParser parser = ReceiptParser();
+
+    /// Struk toko kue: label PPN tercetak menempel (`PAJAKPPN`) dan harga
+    /// beberapa baris terbaca `0` karena kolom harga rusak.
+    List<String> cakeReceipt() => <String>[
+          'ILIKI.IDA',
+          '-1 FL XMAS 30 OR 68.180',
+          'P PAKET SLICES 0..',
+          'T PAKET SLICES 0 I',
+          'SUB TOTAL 68.180',
+          'PAJAKPPN 100MG 6.818',
+          'TOTAL 75.000',
+        ];
+
+    test('label PPN yang menempel tetap terbaca', () {
+      expect(parser.parse(_raw(cakeReceipt())).taxTotal, 6818);
+    });
+
+    test('selisih sebesar PPN tidak diperingatkan sebagai kesalahan', () {
+      final ParsedReceipt p = parser.parse(_raw(cakeReceipt()));
+      expect(
+        p.warnings.where((String w) => w.contains('berbeda')),
+        isEmpty,
+        reason: 'Total 75.000 = item 68.180 + PPN 6.818, bukan selisih harga',
+      );
+    });
+
+    test('qty yang menempel di nama item dibuang', () {
+      final ParsedReceipt p = parser.parse(_raw(<String>[
+        'TOKO KUE',
+        '-1 FL XMAS 30 OR 68.180',
+        'TOTAL 68.180',
+      ]));
+      expect(p.items.single.name, 'FL XMAS 30 OR');
+    });
+  });
+
+  group('ReceiptParser baris harga berartefak', () {
+    final ReceiptParser parser = ReceiptParser();
+
+    /// Struk kafe: setiap nama barang berada di baris tersendiri dan baris
+    /// harganya diawali artefak OCR (`--`) atau qty yang menempel ke harga
+    /// (`1 020.000`). Kedua barang identik, jadi penggabungan yang salah
+    /// membuat satu barang hilang.
+    List<String> thaiTea() => <String>[
+          'KAFE',
+          'THAI ICED TEA',
+          '-- 1.20.000 20.000',
+          '-Y THAI ICED TEA',
+          '1 020.000 20.000',
+          'SUB-TOTAL 40.000',
+          'CASH 100.000',
+          'CHANGED 60.000',
+        ];
+
+    test('baris harga berawalan artefak tetap menempel ke nama di atasnya', () {
+      final ParsedReceipt p = parser.parse(_raw(thaiTea()));
+      expect(p.items.length, 2);
+      expect(p.itemsTotal, 40000);
+      expect(p.items.every((ParsedItem i) => i.price == 20000), isTrue);
+      // `1.20.000` adalah qty `1` yang menempel ke harga `20.000`; angka itu
+      // tidak boleh tertinggal di nama barang.
+      expect(
+        p.items.every((ParsedItem i) => !RegExp(r'\d[.,]\d').hasMatch(i.name)),
+        isTrue,
+        reason: 'nama item: ${p.items.map((ParsedItem i) => i.name).toList()}',
+      );
+    });
+
+    test('SUB-TOTAL bertanda hubung tidak dianggap TOTAL akhir', () {
+      final ParsedReceipt p = parser.parse(_raw(thaiTea()));
+      expect(p.totalFromReceipt, isFalse);
+      expect(p.total, 40000);
+    });
+  });
 }
